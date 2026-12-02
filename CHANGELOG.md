@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.8.3 — 2026-12-02
+
+Ajuste das correções da 1.8.2 ao que a análise de segurança do GitHub (CodeQL) reconhece. Nada muda no uso.
+
+- **Descrição do NCM:** as marcações HTML do banco oficial agora são lidas pelo próprio navegador (`DOMParser`), que devolve só o texto, em vez de removidas com expressões. As entidades, como `&amp;`, também saem convertidas.
+- **Driver SQLite** tirado do JAR oficial: a conferência de que o arquivo fica dentro de `driver-sqlite` passa a ser feita pelo caminho normalizado (`startsWith`), a forma que o CodeQL reconhece.
+
 ## 1.8.2 — 2026-12-02
 
 Correções apontadas pela análise de segurança do GitHub (CodeQL). Nenhuma era explorável no uso normal da calculadora; as três ficam fechadas de vez.

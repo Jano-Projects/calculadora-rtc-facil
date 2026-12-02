@@ -17,9 +17,11 @@ const num = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)
 const hoje = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no fuso local
 const anoDe = (d) => Number(String(d).slice(0, 4));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-// Descrição do NCM sem as marcações HTML do banco oficial. Tira as tags e depois qualquer < ou > que sobrar
-// (ex.: "<<b>x>" vira "x", não "<x>"). É só limpeza de exibição: o que vai para innerHTML continua passando por esc().
-const semTags = (s) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/[<>]/g, "");
+// Descrição do NCM sem as marcações HTML do banco oficial: o navegador lê o HTML num documento à parte (que não
+// executa nada nem carrega imagens) e devolve só o texto, já com &amp; e outras entidades convertidas.
+// É só limpeza de exibição: o que vai para innerHTML continua passando por esc().
+const leitorHtml = new DOMParser();
+const semTags = (s) => (s ? leitorHtml.parseFromString(String(s), "text/html").body.textContent || "" : "");
 
 /** Estado da tela em memória. Os itens da nota são a fonte única: as abas Comparar, Antes e depois
  *  e Conferir NF-e leem e gravam a mesma lista. Tudo o que importa é salvo no navegador por salvar(). */
