@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.8.2 — 2026-12-02
+
+Correções apontadas pela análise de segurança do GitHub (CodeQL). Nenhuma era explorável no uso normal da calculadora; as três ficam fechadas de vez.
+
+- **Descrição do NCM** (busca, sugestões e itens da nota): a limpeza das marcações HTML vindas do banco oficial agora também tira qualquer `<` ou `>` que sobrar. A proteção da tela continua sendo o escape de todo texto que vira HTML.
+- **Driver SQLite** tirado do JAR oficial para gerar a relação NCM × classificação: só aceita nomes de arquivo simples e confere que o arquivo extraído fica dentro de `driver-sqlite`, como já acontecia na descompactação da calculadora oficial.
+- **Motor simulado de desenvolvimento** (`dev/motor_simulado.py`, fora dos instaladores): a data recebida pela URL ou pelo JSON é conferida (`AAAA-MM-DD`) antes de entrar nas consultas ao banco; data inválida responde 400.
+
 ## 1.8.1 — 2026-11-27
 
 - Corrige o erro 403 da calculadora do Simples Nacional ao calcular pela tela: o painel não repassa mais ao motor o endereço da página.

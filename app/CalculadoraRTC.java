@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.8.1";
+    static final String VERSAO_PAINEL = "1.8.2";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -628,8 +628,12 @@ public class CalculadoraRTC {
             try (ZipFile z = new ZipFile(jar.toFile())) {
                 for (ZipEntry e : Collections.list(z.entries())) {
                     String n = e.getName();
-                    if (!n.matches("BOOT-INF/lib/(sqlite-jdbc|slf4j-api)-[^/]*\\.jar")) continue;
-                    Path destino = dirDriver.resolve(n.substring(n.lastIndexOf('/') + 1));
+                    if (!n.matches("BOOT-INF/lib/(sqlite-jdbc|slf4j-api)-[A-Za-z0-9._-]*\\.jar")) continue;
+                    // só nomes simples, sem barras nem "..": o arquivo extraído fica obrigatoriamente dentro de driver-sqlite
+                    String nome = n.substring(n.lastIndexOf('/') + 1);
+                    Path dirDriverNorm = dirDriver.toAbsolutePath().normalize();
+                    Path destino = dirDriverNorm.resolve(nome).normalize();
+                    if (nome.contains("..") || !destino.getParent().equals(dirDriverNorm)) throw new IOException("nome inválido no JAR oficial: " + n);
                     try (InputStream in = z.getInputStream(e)) {
                         Files.copy(in, destino, StandardCopyOption.REPLACE_EXISTING);
                     }

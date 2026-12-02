@@ -35,8 +35,16 @@ def q(sql, *args):
         con.close()
 
 
+def data_valida(texto):
+    """A data no formato AAAA-MM-DD, conferida (só os 10 primeiros caracteres contam). Qualquer outra coisa é recusada,
+    para que nada recebido pela URL ou pelo JSON chegue ao texto de uma consulta SQL."""
+    return date.fromisoformat(str(texto)[:10]).isoformat()
+
+
 def vigente(prefixo, data):
-    """Trecho SQL de vigência na data (início e fim inclusivos; fim nulo = vigente), como na base oficial."""
+    """Trecho SQL de vigência na data (início e fim inclusivos; fim nulo = vigente), como na base oficial.
+    A data passa por data_valida(): no SQL entra só uma data conferida, nunca o texto recebido."""
+    data = data_valida(data)
     return (f"{prefixo}_INICIO_VIGENCIA <= '{data}' AND "
             f"({prefixo}_FIM_VIGENCIA IS NULL OR {prefixo}_FIM_VIGENCIA >= '{data}')")
 
@@ -96,7 +104,7 @@ def calcular(op):
     """Imita POST /calculadora/regime-geral: valida o item, monta a base (com IS, base = base do IS + IS),
     aplica a redução da classificação e calcula CBS, IBS estadual e municipal. Desde a 1.7.2 a oficial
     arredonda a alíquota efetiva a 4 casas antes de multiplicar a base; aqui também."""
-    data = op["dhFatoGerador"][:10]
+    data = data_valida(op["dhFatoGerador"])
     ano = int(data[:4])
     objetos, tot = [], {"vBC": Decimal(0), "cbs": Decimal(0), "ibs": Decimal(0), "is": Decimal(0)}
     for idx, it in enumerate(op.get("itens", [])):
@@ -300,9 +308,12 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p = u.path.replace("/api/calculadora/dados-abertos", "")
         a = {k: v[0] for k, v in parse_qs(u.query).items()}
-        data = a.get("data", date.today().isoformat())
+        try:
+            data = data_valida(a.get("data", date.today().isoformat()))
+        except ValueError:
+            return self.responder(400, {"erro": "data inválida: use AAAA-MM-DD"})
         if p == "/api/calculadora/simples-nacional/atividades":
-            return self.responder(200, atividades_sn(a.get("data", "2027-01-01")))
+            return self.responder(200, atividades_sn(data if "data" in a else "2027-01-01"))
         if p == "/versao":
             return self.responder(200, {"versaoApp": "SIMULADO", "versaoDb": "simulado", "ambiente": "offline"})
         if p == "/ufs":

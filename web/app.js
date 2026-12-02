@@ -17,6 +17,9 @@ const num = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)
 const hoje = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no fuso local
 const anoDe = (d) => Number(String(d).slice(0, 4));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Descrição do NCM sem as marcações HTML do banco oficial. Tira as tags e depois qualquer < ou > que sobrar
+// (ex.: "<<b>x>" vira "x", não "<x>"). É só limpeza de exibição: o que vai para innerHTML continua passando por esc().
+const semTags = (s) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/[<>]/g, "");
 
 /** Estado da tela em memória. Os itens da nota são a fonte única: as abas Comparar, Antes e depois
  *  e Conferir NF-e leem e gravam a mesma lista. Tudo o que importa é salvo no navegador por salvar(). */
@@ -548,7 +551,7 @@ async function atualizarDescricaoCodigo(el, it) {
   if (document.activeElement !== select) select.innerHTML = opcoesClassificacao(it.cClassTrib, classificacoesDoNcm(it.codigo, d));
   const lista = await listaNcm(d);
   const achado = lista.find((n) => n.ncm === it.codigo);
-  desc.textContent = achado ? achado.descricao.replace(/<[^>]+>/g, "") : "NCM não encontrado nesta data";
+  desc.textContent = achado ? semTags(achado.descricao) : "NCM não encontrado nesta data";
   // O campo do IS aparece sempre que o produto paga IS (mesmo com a data em 2026): ele é usado nas datas de 2027 em diante
   const det = await pagaImpostoSeletivo(it.codigo, d);
   if (det) {
@@ -702,7 +705,7 @@ async function sugerirNcm(input, it) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     if (!it.descricao) {
       const el = input.closest(".item");
-      it.descricao = n.descricao.replace(/<[^>]+>/g, "").replace(/^[-\s]+/, "").slice(0, 80);
+      it.descricao = semTags(n.descricao).replace(/^[-\s]+/, "").slice(0, 80);
       $("[data-c=descricao]", el).value = it.descricao;
     }
     fecharSugestoes();
@@ -716,7 +719,7 @@ function mostrarSugestoes(input, achados, escolher) {
   const r = input.getBoundingClientRect();
   box.style.left = window.scrollX + r.left + "px";
   box.style.top = window.scrollY + r.bottom + 4 + "px";
-  box.innerHTML = achados.map((n, i) => `<div role="option" data-i="${i}"><code>${esc(n.ncm)}</code>${esc(n.descricao.replace(/<[^>]+>/g, ""))}</div>`).join("");
+  box.innerHTML = achados.map((n, i) => `<div role="option" data-i="${i}"><code>${esc(n.ncm)}</code>${esc(semTags(n.descricao))}</div>`).join("");
   box.hidden = false;
   sugestaoAlvo = { input, achados, escolher, sel: -1 };
   box.onmousedown = (ev) => {
@@ -1579,7 +1582,7 @@ async function buscarNcm() {
     const v = classificacoesDoNcm(ncm, d);
     return v.length ? `<small>Vinculado a: ${v.map((x) => `<code>${esc(x.codigo)}</code> ${esc(classificacao(x.codigo).descricao)}`).join("; ")}</small>` : "";
   };
-  ul.innerHTML = achados.length ? achados.map((n) => `<li><code>${esc(n.ncm)}</code><span>${esc(n.descricao.replace(/<[^>]+>/g, ""))}${vinculos(n.ncm)}<small data-ncm="${esc(n.ncm)}"></small></span>
+  ul.innerHTML = achados.length ? achados.map((n) => `<li><code>${esc(n.ncm)}</code><span>${esc(semTags(n.descricao))}${vinculos(n.ncm)}<small data-ncm="${esc(n.ncm)}"></small></span>
     <button class="btn btn-sec btn-mini acao" data-add="${esc(n.ncm)}">Adicionar à nota</button></li>`).join("")
     : "<li>Nada encontrado. Tente outra palavra ou só os primeiros dígitos do código.</li>";
   if (anoDe(d) >= ANO_ALIQ_OBRIGATORIA) {
