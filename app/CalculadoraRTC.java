@@ -1494,19 +1494,30 @@ public class CalculadoraRTC {
         static void abrirAssistente(HttpExchange ex) throws IOException {
             if (!daPropriaMaquina(ex)) return;
             if (!"POST".equals(ex.getRequestMethod())) { responderJson(ex, 405, "{\"erro\":\"use POST\"}"); return; }
-            List<String> comando = comandoDoAprendiz();
-            if (comando == null) { responderJson(ex, 404, "{\"erro\":\"Aprendiz não instalado\"}"); return; }
+            ProcessBuilder pb = comandoDoAprendiz();
+            if (pb == null) { responderJson(ex, 404, "{\"erro\":\"O Aprendiz não está instalado.\"}"); return; }
+            Path log = dirLogs.resolve("aprendiz.log");   // a saída do Aprendiz, para entender uma falha
             try {
-                new ProcessBuilder(comando).redirectErrorStream(true)
-                        .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+                Process p = pb.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.to(log.toFile())).start();
+                // Se ele cair logo (pasta errada, Python faltando...), a tela mostra o motivo em vez de ficar calada.
+                if (p.waitFor(3, TimeUnit.SECONDS) && p.exitValue() != 0) {
+                    log("O Aprendiz não abriu (código " + p.exitValue() + "). Detalhes em " + log);
+                    responderJson(ex, 500, "{\"erro\":\"" + escJson("O Aprendiz não abriu: "
+                            + ultimasLinhas(log, 3).strip() + " (registro completo em " + log + ")") + "\"}");
+                    return;
+                }
                 responderJson(ex, 202, "{\"abrindo\": true}");
             } catch (IOException e) {
                 responderJson(ex, 500, "{\"erro\":\"" + escJson("Não consegui abrir o Aprendiz: " + e.getMessage()) + "\"}");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                responderJson(ex, 202, "{\"abrindo\": true}");
             }
         }
 
-        /** Comando para abrir o Aprendiz, lido do manifesto aprendiz.json (o do usuário prevalece). */
-        static List<String> comandoDoAprendiz() {
+        /** Comando para abrir o Aprendiz, lido do manifesto aprendiz.json (o do usuário prevalece), já na
+         *  pasta de trabalho que ele pede (`python -m aprendiz` só acha o pacote de dentro da pasta dele). */
+        static ProcessBuilder comandoDoAprendiz() {
             List<Path> pastas = new ArrayList<>(pastasFerramentas());
             Collections.reverse(pastas);
             for (Path pasta : pastas) {
@@ -1516,7 +1527,10 @@ public class CalculadoraRTC {
                 if (exe == null || !Files.isRegularFile(Paths.get(exe))) continue;
                 List<String> comando = new ArrayList<>(List.of(exe));
                 for (String a : listaJson(json, "abrir_em_ferramenta")) comando.add(a.replace("{id}", ID));
-                return comando;
+                ProcessBuilder pb = new ProcessBuilder(comando);
+                String trabalho = textoJson(json, "pasta_trabalho");
+                if (trabalho != null && Files.isDirectory(Paths.get(trabalho))) pb.directory(new File(trabalho));
+                return pb;
             }
             return null;
         }

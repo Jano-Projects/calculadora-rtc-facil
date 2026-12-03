@@ -2,9 +2,10 @@
 
 ## 1.9.0 — 2026-12-03
 
-A calculadora passa a trabalhar com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) (2.8 ou mais novo), pela Ponte Jano. Com os dois instalados, o botão **Perguntar ao Aprendiz** abre o assistente ao lado, e ele executa os pedidos aqui, na tela. Tudo no computador, sem internet.
+A calculadora passa a trabalhar com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) (2.8.1 ou mais novo), pela Ponte Jano. Com os dois instalados, o botão **Perguntar ao Aprendiz** abre o assistente ao lado, e ele executa os pedidos aqui, na tela. Tudo no computador, sem internet.
 
 - **Comparar um produto em duas datas** (*qual a diferença de imposto entre hoje e 01/03/2027*): acha o NCM pelo nome (com opções quando há mais de um), sugere a classificação, monta a nota com um item de R$ 100,00, compara e destaca o resultado. A nota que estava na tela fica guardada, com o botão **Restaurar a nota anterior**.
+- **Botão Perguntar ao Aprendiz:** roda o Aprendiz na pasta que o manifesto dele indica (`pasta_trabalho`, Aprendiz 2.8.1 ou mais novo) e, se ele não abrir, mostra o motivo; a saída fica em `dados/logs/aprendiz.log`.
 - **Procurar NCM pelo nome** (*qual o ncm do café*), na aba Consultar códigos.
 - **Painel:** grava o manifesto da calculadora e abre um canal só em `127.0.0.1`, com token renovado a cada abertura e guardado num arquivo que só o usuário lê. As novas rotas `/painel/ponte/*` atendem só a própria máquina, mesmo com `--rede`. Sem aba aberta, o painel abre a tela antes de executar.
 - Ajuda da tela e documentação ([Como funciona](docs/como-funciona.md#ponte-jano-aprendiz), [Guia de uso](docs/guia-de-uso.md#comparar-datas)) com a seção do Aprendiz.

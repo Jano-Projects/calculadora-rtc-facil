@@ -181,7 +181,18 @@ const Ponte = (() => {
     b.textContent = "Perguntar ao Aprendiz";
     b.addEventListener("click", async () => {
       b.disabled = true;
-      try { await fetch("/painel/ponte/abrir-assistente", { method: "POST" }); } finally { setTimeout(() => { b.disabled = false; }, 3000); }
+      b.textContent = "Abrindo o Aprendiz...";
+      try {
+        const r = await fetch("/painel/ponte/abrir-assistente", { method: "POST" });
+        if (!r.ok) {
+          const corpo = await r.json().catch(() => ({}));
+          window.alert(corpo.erro || "Não consegui abrir o Aprendiz.");
+        }
+      } catch {
+        window.alert("O painel da calculadora não respondeu.");
+      } finally {
+        setTimeout(() => { b.disabled = false; b.textContent = "Perguntar ao Aprendiz"; }, 3000);
+      }
     });
     $("#btn-zerar").before(b);
   }
