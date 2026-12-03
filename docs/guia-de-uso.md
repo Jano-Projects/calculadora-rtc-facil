@@ -145,6 +145,8 @@ Usa os itens, a UF e o município da aba *Calcular nota*. O resumo da nota apare
 
 **Atenção ao interpretar**: a calculadora mostra só os tributos **novos**. PIS, Cofins, ICMS, ISS e IPI não aparecem. Em 2027 a CBS **substitui** o PIS e a Cofins, então o aumento que aparece na comparação não é o aumento de preço para o consumidor. O que é realmente novo é o **Imposto Seletivo**.
 
+**Pelo Aprendiz:** com o Aprendiz instalado, o botão *Perguntar ao Aprendiz* no topo abre o assistente ao lado. Peça, por exemplo, *qual a diferença de imposto entre hoje e 01/03/2027*: ele pergunta o produto, acha o NCM (mostra as opções se houver mais de um), monta a nota com um item de R$ 100,00 e compara as duas datas aqui. A nota anterior fica guardada, e o botão *Restaurar a nota anterior* a devolve. *Qual o ncm do café* procura o código na aba Consultar códigos.
+
 ## Antes e depois
 
 Esta aba responde "quanto pago hoje, quanto vou pagar e o que muda de lugar". Ela usa os itens e o local da aba *Calcular nota* e trata o **Valor** de cada item como o **preço de venda de hoje**, com os tributos atuais embutidos.

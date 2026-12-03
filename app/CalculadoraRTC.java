@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.8.3";
+    static final String VERSAO_PAINEL = "1.9.0";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -155,6 +155,7 @@ public class CalculadoraRTC {
 
         int porta = iniciarServidorWeb();
         portaPainel = porta;
+        Ponte.iniciar(); // Ponte Jano: o Aprendiz pode comandar a calculadora (nunca impede de abrir)
         Files.writeString(dados.resolve(ARQ_PORTA), String.valueOf(porta)); // para a próxima abertura achar esta
         String url = "http://localhost:" + porta + "/";
         log("Painel disponível em " + url + (rede ? " (também acessível pela rede local)" : ""));
@@ -1097,6 +1098,10 @@ public class CalculadoraRTC {
                     ex.sendResponseHeaders(200, b.length);
                     ex.getResponseBody().write(b);
                 }
+                case "/painel/ponte/proximo" -> Ponte.proximo(ex);
+                case "/painel/ponte/resposta" -> Ponte.resposta(ex);
+                case "/painel/ponte/assistente" -> Ponte.assistente(ex);
+                case "/painel/ponte/abrir-assistente" -> Ponte.abrirAssistente(ex);
                 case "/painel/log" -> {
                     Path l = ultimoLog.get();
                     String txt = l == null ? "(sem log ainda)" : ultimasLinhas(l, 200);
@@ -1238,6 +1243,341 @@ public class CalculadoraRTC {
         ex.getResponseHeaders().set("Cache-Control", "no-store");
         ex.sendResponseHeaders(status, b.length);
         ex.getResponseBody().write(b);
+    }
+
+    // ================================================================== Ponte Jano (Aprendiz)
+    /**
+     * Ponte Jano: o Aprendiz pede uma ação, a TELA executa (preenche os campos e mostra o resultado) e devolve
+     * a resposta. Contrato: docs/referencia/ponte.md do Aprendiz (resumo em docs/como-funciona.md).
+     * Este lado só faz o meio de campo: canal em 127.0.0.1 com token, fila para a tela (web/ponte.js) e espera
+     * pela resposta. Não interpreta o pedido: quem valida e executa é a tela.
+     */
+    static final class Ponte {
+        static final String ID = "calculadora-rtc";
+        static final int MAX_CORPO = 64 * 1024;
+        static final long ESPERA_RESPOSTA_MS = 90_000;  // a comparação calcula duas datas no motor oficial
+        static final long TELA_VIVA_MS = 30_000;        // a tela pede /painel/ponte/proximo a cada ~20 s
+        static final LinkedBlockingQueue<String[]> fila = new LinkedBlockingQueue<>();      // {interno, corpo}
+        static final ConcurrentHashMap<String, CompletableFuture<String[]>> esperando = new ConcurrentHashMap<>();
+        static final AtomicLong sequencia = new AtomicLong();
+        static final AtomicLong ultimaTela = new AtomicLong();
+        static volatile String token;
+        static volatile Path arquivoExecucao;
+
+        /** Grava o manifesto, abre o canal e o arquivo de execução. Falhar aqui nunca impede a calculadora de abrir. */
+        static void iniciar() {
+            try {
+                gravarManifesto();
+                byte[] aleatorio = new byte[32];
+                new java.security.SecureRandom().nextBytes(aleatorio);
+                token = Base64.getUrlEncoder().withoutPadding().encodeToString(aleatorio);
+                HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16);
+                s.createContext("/ponte/", Ponte::tratar);
+                s.setExecutor(Executors.newFixedThreadPool(4));
+                s.start();
+                gravarExecucao(s.getAddress().getPort());
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    Path a = arquivoExecucao;
+                    if (a != null) try { Files.deleteIfExists(a); } catch (IOException ignored) { }
+                }, "ponte-desligamento"));
+                log("Ponte Jano aberta (o Aprendiz pode comandar esta calculadora).");
+            } catch (Exception e) {
+                log("Ponte Jano indisponível: " + e.getMessage());
+            }
+        }
+
+        // ------------------------------------------------------------ pastas (iguais às do Aprendiz)
+        /** Pasta do usuário pela mesma regra do Python (variável HOME no Linux), para os dois lados se acharem. */
+        static String casa() {
+            return windows() ? System.getProperty("user.home") : env("HOME", System.getProperty("user.home"));
+        }
+
+        static List<Path> pastasFerramentas() {
+            String casa = casa();
+            if (windows()) {
+                String local = env("LOCALAPPDATA", casa + "\\AppData\\Local");
+                return List.of(Paths.get(env("ProgramData", "C:\\ProgramData"), "Jano", "ferramentas"),
+                        Paths.get(local, "Jano", "ferramentas"));
+            }
+            return List.of(Paths.get("/usr/share/jano/ferramentas"),
+                    Paths.get(env("XDG_DATA_HOME", casa + "/.local/share"), "jano", "ferramentas"));
+        }
+
+        static Path pastaExecucao() {
+            String casa = casa();
+            if (windows()) return Paths.get(env("LOCALAPPDATA", casa + "\\AppData\\Local"), "Jano", "ponte");
+            return Paths.get(env("XDG_STATE_HOME", casa + "/.local/state"), "jano", "ponte");
+        }
+
+        static void gravarManifesto() throws IOException {
+            String manifesto = """
+                    {
+                      "ponte": 1,
+                      "papel": "ferramenta",
+                      "id": "%s",
+                      "nome": "Calculadora RTC Fácil",
+                      "versao": "%s",
+                      "descricao": "Calcula CBS, IBS e Imposto Seletivo da Reforma Tributária com o motor oficial da Receita.",
+                      "addon_recomendado": "aplicacao-calculadora-rtc",
+                      "acoes": [
+                        {
+                          "nome": "comparar_tributacao",
+                          "descricao": "Compara os tributos de um produto em duas datas (aba Comparar datas).",
+                          "parametros": {
+                            "item": {"tipo": "texto", "obrigatorio": true, "descricao": "Produto (nome ou NCM)"},
+                            "data_1": {"tipo": "data", "obrigatorio": true, "descricao": "Primeira data"},
+                            "data_2": {"tipo": "data", "obrigatorio": true, "descricao": "Segunda data"}
+                          },
+                          "exemplos": [
+                            "qual a diferença de imposto entre hoje e 01/03/2027",
+                            "compara o imposto do produto de hoje com o de 01/01/2027",
+                            "quanto muda o tributo entre 01/01/2026 e 01/01/2027",
+                            "diferença de imposto do item hoje e em 01/07/2027"
+                          ],
+                          "confirmar": false
+                        },
+                        {
+                          "nome": "consultar_ncm",
+                          "descricao": "Procura o NCM de um produto pelo nome (aba Consultar códigos).",
+                          "parametros": {
+                            "termo": {"tipo": "texto", "obrigatorio": true, "descricao": "Nome do produto"}
+                          },
+                          "exemplos": ["qual o ncm do produto", "procura o código ncm", "consulta o ncm", "qual é o ncm"],
+                          "confirmar": false
+                        }
+                      ]
+                    }
+                    """.formatted(ID, VERSAO_PAINEL);
+            Path pasta = pastasFerramentas().get(1);
+            Files.createDirectories(pasta);
+            Path destino = pasta.resolve(ID + ".json");
+            if (manifesto.equals(lerTexto(destino))) return;   // já está certo: não reescreve
+            Path tmp = pasta.resolve(ID + ".json.tmp");
+            Files.writeString(tmp, manifesto, StandardCharsets.UTF_8);
+            Files.move(tmp, destino, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        }
+
+        /** Arquivo privado (só o usuário lê) com porta e token desta execução. */
+        static void gravarExecucao(int porta) throws IOException {
+            Path pasta = pastaExecucao();
+            Files.createDirectories(pasta);
+            boolean posix = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+            if (posix) Files.setPosixFilePermissions(pasta, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+            String json = "{\"ponte\": 1, \"id\": \"" + ID + "\", \"porta\": " + porta + ", \"token\": \"" + token
+                    + "\", \"pid\": " + ProcessHandle.current().pid() + ", \"iniciado_em\": \""
+                    + LocalDateTime.now().withNano(0) + "\"}";
+            Path tmp = pasta.resolve(ID + ".json.tmp");
+            Files.deleteIfExists(tmp);
+            if (posix) {
+                Files.createFile(tmp, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+                        java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
+            }
+            Files.writeString(tmp, json, StandardCharsets.UTF_8);
+            Path destino = pasta.resolve(ID + ".json");
+            Files.move(tmp, destino, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            arquivoExecucao = destino;
+        }
+
+        // ------------------------------------------------------------ canal do Aprendiz (127.0.0.1 + token)
+        static void tratar(HttpExchange ex) throws IOException {
+            try (ex) {
+                String caminho = ex.getRequestURI().getPath();
+                if ("/ponte/saude".equals(caminho) && "GET".equals(ex.getRequestMethod())) {
+                    responderJson(ex, 200, "{\"ok\": true, \"id\": \"" + ID + "\", \"versao\": \"" + VERSAO_PAINEL + "\", \"ponte\": 1}");
+                    return;
+                }
+                if (!"/ponte/acao".equals(caminho) || !"POST".equals(ex.getRequestMethod())) {
+                    responderJson(ex, 404, erro("rota_desconhecida", "Rota não existe."));
+                    return;
+                }
+                String recebido = Objects.requireNonNullElse(ex.getRequestHeaders().getFirst("Authorization"), "");
+                if (!java.security.MessageDigest.isEqual(recebido.getBytes(StandardCharsets.UTF_8),
+                        ("Bearer " + token).getBytes(StandardCharsets.UTF_8))) {
+                    responderJson(ex, 401, erro("nao_autorizado", "Token ausente ou inválido."));
+                    return;
+                }
+                byte[] corpo = ex.getRequestBody().readNBytes(MAX_CORPO + 1);
+                if (corpo.length > MAX_CORPO) {
+                    responderJson(ex, 400, erro("pedido_invalido", "Pedido grande demais."));
+                    return;
+                }
+                if (!garantirTela()) {
+                    responderJson(ex, 500, erro("falha_execucao",
+                            "A tela da Calculadora RTC não está aberta. Abra http://localhost:" + portaPainel + "/ e peça de novo."));
+                    return;
+                }
+                String interno = String.valueOf(sequencia.incrementAndGet());
+                CompletableFuture<String[]> resposta = new CompletableFuture<>();
+                esperando.put(interno, resposta);
+                fila.add(new String[]{interno, new String(corpo, StandardCharsets.UTF_8)});
+                try {
+                    String[] r = resposta.get(ESPERA_RESPOSTA_MS, TimeUnit.MILLISECONDS);
+                    responderJson(ex, Integer.parseInt(r[0]), r[1]);
+                } catch (TimeoutException e) {
+                    responderJson(ex, 500, erro("falha_execucao", "A tela da Calculadora RTC não respondeu a tempo."));
+                } catch (InterruptedException | ExecutionException e) {
+                    responderJson(ex, 500, erro("falha_execucao", "A Calculadora RTC foi interrompida."));
+                } finally {
+                    esperando.remove(interno);
+                }
+            }
+        }
+
+        /** Se nenhuma aba está ouvindo a ponte, abre a tela no navegador e espera ela conectar (até 20 s). */
+        static boolean garantirTela() throws IOException {
+            if (System.currentTimeMillis() - ultimaTela.get() < TELA_VIVA_MS) return true;
+            abrirNoNavegador("http://localhost:" + portaPainel + "/");
+            long limite = System.currentTimeMillis() + 20_000;
+            try {
+                while (System.currentTimeMillis() < limite) {
+                    if (System.currentTimeMillis() - ultimaTela.get() < 2_000) return true;
+                    Thread.sleep(200);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------ lado da tela (/painel/ponte/*, só desta máquina)
+        static boolean daPropriaMaquina(HttpExchange ex) throws IOException {
+            if (ex.getRemoteAddress().getAddress().isLoopbackAddress()) return true;
+            responderJson(ex, 403, "{\"erro\":\"a ponte só atende a própria máquina\"}");
+            return false;
+        }
+
+        /** A tela pergunta se há pedido (espera até 20 s). 204 = nada; 200 = {"interno", "pedido" (texto JSON)}. */
+        static void proximo(HttpExchange ex) throws IOException {
+            if (!daPropriaMaquina(ex)) return;
+            ultimaTela.set(System.currentTimeMillis());
+            String[] p;
+            try {
+                p = fila.poll(20, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                p = null;
+            }
+            ultimaTela.set(System.currentTimeMillis());
+            if (p == null) { ex.sendResponseHeaders(204, -1); return; }
+            responderJson(ex, 200, "{\"interno\": \"" + p[0] + "\", \"pedido\": \"" + escJson(p[1]) + "\"}");
+        }
+
+        /** A tela devolve a resposta de um pedido: POST /painel/ponte/resposta?interno=N&status=200, corpo = JSON. */
+        static void resposta(HttpExchange ex) throws IOException {
+            if (!daPropriaMaquina(ex)) return;
+            if (!"POST".equals(ex.getRequestMethod())) { responderJson(ex, 405, "{\"erro\":\"use POST\"}"); return; }
+            Map<String, String> q = new HashMap<>();
+            String consulta = Objects.requireNonNullElse(ex.getRequestURI().getRawQuery(), "");
+            for (String par : consulta.split("&")) {
+                int i = par.indexOf('=');
+                if (i > 0) q.put(par.substring(0, i), par.substring(i + 1));
+            }
+            String interno = q.getOrDefault("interno", "");
+            String status = q.getOrDefault("status", "");
+            byte[] corpo = ex.getRequestBody().readNBytes(MAX_CORPO + 1);
+            CompletableFuture<String[]> f = esperando.get(interno);
+            if (f == null || !status.matches("[2-5]\\d\\d") || corpo.length > MAX_CORPO) {
+                responderJson(ex, 400, "{\"erro\":\"pedido desconhecido ou resposta inválida\"}");
+                return;
+            }
+            f.complete(new String[]{status, new String(corpo, StandardCharsets.UTF_8)});
+            responderJson(ex, 200, "{\"ok\": true}");
+        }
+
+        /** A tela pergunta se o Aprendiz está instalado (para mostrar o botão). */
+        static void assistente(HttpExchange ex) throws IOException {
+            if (!daPropriaMaquina(ex)) return;
+            responderJson(ex, 200, "{\"disponivel\": " + (comandoDoAprendiz() != null) + "}");
+        }
+
+        /** Abre o Aprendiz em modo ferramenta, como painel desta calculadora. */
+        static void abrirAssistente(HttpExchange ex) throws IOException {
+            if (!daPropriaMaquina(ex)) return;
+            if (!"POST".equals(ex.getRequestMethod())) { responderJson(ex, 405, "{\"erro\":\"use POST\"}"); return; }
+            List<String> comando = comandoDoAprendiz();
+            if (comando == null) { responderJson(ex, 404, "{\"erro\":\"Aprendiz não instalado\"}"); return; }
+            try {
+                new ProcessBuilder(comando).redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+                responderJson(ex, 202, "{\"abrindo\": true}");
+            } catch (IOException e) {
+                responderJson(ex, 500, "{\"erro\":\"" + escJson("Não consegui abrir o Aprendiz: " + e.getMessage()) + "\"}");
+            }
+        }
+
+        /** Comando para abrir o Aprendiz, lido do manifesto aprendiz.json (o do usuário prevalece). */
+        static List<String> comandoDoAprendiz() {
+            List<Path> pastas = new ArrayList<>(pastasFerramentas());
+            Collections.reverse(pastas);
+            for (Path pasta : pastas) {
+                String json = lerTexto(pasta.resolve("aprendiz.json"));
+                if (json == null || !json.matches("(?s).*\"papel\"\\s*:\\s*\"assistente\".*")) continue;
+                String exe = textoJson(json, "executavel");
+                if (exe == null || !Files.isRegularFile(Paths.get(exe))) continue;
+                List<String> comando = new ArrayList<>(List.of(exe));
+                for (String a : listaJson(json, "abrir_em_ferramenta")) comando.add(a.replace("{id}", ID));
+                return comando;
+            }
+            return null;
+        }
+
+        // ------------------------------------------------------------ JSON mínimo (sem bibliotecas)
+        static final String STR = "\"((?:[^\"\\\\]|\\\\.)*)\"";
+
+        static String textoJson(String json, String chave) {
+            Matcher m = Pattern.compile("\"" + Pattern.quote(chave) + "\"\\s*:\\s*" + STR).matcher(json);
+            return m.find() ? desescapar(m.group(1)) : null;
+        }
+
+        static List<String> listaJson(String json, String chave) {
+            Matcher m = Pattern.compile("\"" + Pattern.quote(chave) + "\"\\s*:\\s*\\[([^\\]]*)\\]").matcher(json);
+            List<String> itens = new ArrayList<>();
+            if (m.find()) {
+                Matcher s = Pattern.compile(STR).matcher(m.group(1));
+                while (s.find()) itens.add(desescapar(s.group(1)));
+            }
+            return itens;
+        }
+
+        static String desescapar(String s) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c != '\\' || i + 1 >= s.length()) { b.append(c); continue; }
+                char n = s.charAt(++i);
+                switch (n) {
+                    case 'n' -> b.append('\n');
+                    case 't' -> b.append('\t');
+                    case 'r' -> b.append('\r');
+                    case 'b' -> b.append('\b');
+                    case 'f' -> b.append('\f');
+                    case 'u' -> {
+                        if (i + 4 < s.length()) { b.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16)); i += 4; }
+                    }
+                    default -> b.append(n);   // \" \\ \/
+                }
+            }
+            return b.toString();
+        }
+
+        static String escJson(String s) {
+            StringBuilder b = new StringBuilder();
+            for (char c : s.toCharArray()) {
+                switch (c) {
+                    case '"' -> b.append("\\\"");
+                    case '\\' -> b.append("\\\\");
+                    case '\n' -> b.append("\\n");
+                    case '\r' -> b.append("\\r");
+                    case '\t' -> b.append("\\t");
+                    default -> { if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c); }
+                }
+            }
+            return b.toString();
+        }
+
+        static String erro(String codigo, String mensagem) {
+            return "{\"ok\": false, \"erro\": {\"codigo\": \"" + codigo + "\", \"mensagem\": \"" + escJson(mensagem) + "\"}}";
+        }
     }
 
     // ================================================================== utilidades

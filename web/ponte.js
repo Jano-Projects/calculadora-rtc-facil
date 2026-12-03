@@ -1,0 +1,192 @@
+/* Ponte Jano: o Aprendiz comandando esta tela.
+ *
+ * O painel Java recebe o pedido do Aprendiz (canal 127.0.0.1 com token) e o entrega aqui por
+ * /painel/ponte/proximo. Esta tela executa a ação como uma pessoa faria (preenche os campos, troca de aba,
+ * calcula e destaca o resultado) e devolve a resposta por /painel/ponte/resposta.
+ * Contrato: docs/referencia/ponte.md do Aprendiz. Usa as funções de app.js (carregado antes).
+ */
+"use strict";
+
+const Ponte = (() => {
+  const DATA = /^\d{4}-\d{2}-\d{2}$/;
+  const MAX_OPCOES = 8;
+  const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const fmtNcm = (n) => (n.length === 8 ? `${n.slice(0, 4)}.${n.slice(4, 6)}.${n.slice(6)}` : n);
+  const limpo = (d) => semTags(d).replace(/^[-\s]+/, "").trim();
+
+  const ok = (mensagem, resultado = {}) => [200, { ok: true, mensagem, resultado }];
+  const falha = (status, codigo, mensagem, extra = {}) => [status, { ok: false, erro: { codigo, mensagem, ...extra } }];
+
+  /* ------------------------------------------------------------------ NCM pelo nome */
+  /** NCMs de 8 dígitos com uma descrição que se entende sozinha ("Outros" ganha o nome da posição). */
+  async function ncmsComNome(data) {
+    const lista = await listaNcm(data);
+    const porCodigo = new Map(lista.map((n) => [String(n.ncm).replace(/\D/g, ""), limpo(n.descricao)]));
+    return [...porCodigo].filter(([c]) => c.length === 8).map(([codigo, desc]) => {
+      const pais = [codigo.slice(0, 4), codigo.slice(0, 6)].map((p) => porCodigo.get(p)).filter(Boolean);
+      const completa = [...pais, desc].join(" — ");
+      const curta = desc.length < 25 && pais.length ? `${pais[pais.length - 1]} — ${desc}` : desc;
+      return { codigo, desc: curta, busca: semAcento(completa) };
+    });
+  }
+
+  /** Acha o NCM de um item: código (com ou sem pontos), escolha anterior ("1806.31.10 — ...") ou nome. */
+  async function resolverItem(texto, data) {
+    const ncms = await ncmsComNome(data);
+    if (!ncms.length) return { erro: falha(500, "falha_execucao", "A lista de NCM ainda não carregou. Espere a calculadora terminar de preparar e peça de novo.") };
+    const digitos = String(texto).replace(/\D/g, "");
+    if (digitos.length === 8) {
+      const achado = ncms.find((n) => n.codigo === digitos);
+      return achado ? { ncm: achado } : { erro: falha(400, "parametro_invalido", `O NCM ${fmtNcm(digitos)} não existe ou não está vigente em ${fmtData(data)}.`, { campo: "item" }) };
+    }
+    const palavras = semAcento(texto).split(/[^a-z0-9]+/).filter((p) => p.length > 1);
+    const achados = ncms.filter((n) => palavras.every((p) => n.busca.includes(p)));
+    if (!achados.length) {
+      return { erro: falha(400, "parametro_invalido", `Não achei NCM para "${texto}". Tente outro nome ou informe o código.`, { campo: "item" }) };
+    }
+    if (achados.length === 1) return { ncm: achados[0] };
+    return {
+      erro: falha(409, "ambiguo", `Achei ${achados.length} NCMs para "${texto}". Qual deles?`
+        + (achados.length > MAX_OPCOES ? ` (mostrando ${MAX_OPCOES}; seja mais específico para ver outros)` : ""), {
+        campo: "item",
+        opcoes: achados.slice(0, MAX_OPCOES).map((n) => `${fmtNcm(n.codigo)} — ${n.desc}`),
+      }),
+    };
+  }
+
+  /* ------------------------------------------------------------------ ações */
+  async function compararTributacao(p) {
+    const { item, data_1: d1, data_2: d2 } = p;
+    if (!item) return falha(400, "parametro_ausente", "Falta o produto.", { campo: "item" });
+    for (const [campo, d] of [["data_1", d1], ["data_2", d2]]) {
+      if (!DATA.test(String(d || ""))) return falha(400, "parametro_invalido", "Data inválida.", { campo });
+    }
+    const { ncm, erro } = await resolverItem(item, d2);
+    if (erro) return erro;
+
+    const sugeridas = classificacoesDoNcm(ncm.codigo, d2);
+    const cClassTrib = sugeridas.length ? sugeridas[0].codigo : "000001";
+    // A nota atual fica guardada: um clique em "Restaurar" a devolve.
+    if (estado.itens.length) Ponte.notaGuardada = estado.itens.map((i) => ({ ...i }));
+    estado.itens = [novoItem({ descricao: ncm.desc.slice(0, 80), tipo: "ncm", codigo: ncm.codigo, cClassTrib, valor: 100, quantidade: 1 })];
+    renderizarItens();
+    $("#cmp-a").value = d1;
+    $("#cmp-b").value = d2;
+    estado.ultimaComparacao = null;
+    trocarAba("comparar");
+    await comparar();
+
+    const r = estado.ultimaComparacao;
+    if (!r || r.a !== d1 || r.b !== d2) {
+      return falha(400, "falha_execucao", $("#cmp-status").textContent || "A comparação não terminou.");
+    }
+    destacar("#cmp-resultado");
+    oferecerRestaurar();
+    const t = (x) => x.tot;
+    const dif = t(r.rb).tributos - t(r.ra).tributos;
+    const linha = (d, x) => `${fmtData(d)}: ${brl(t(x).tributos)} (CBS ${brl(t(x).cbs)}, IBS ${brl(t(x).ibs)}${t(x).is ? `, IS ${brl(t(x).is)}` : ""})`;
+    const outras = sugeridas.length > 1 ? `\nUsei a classificação ${cClassTrib}; há ${sugeridas.length - 1} outra(s) possível(is) para este NCM. Confira na aba Calcular nota.` : "";
+    return ok(
+      `${ncm.desc} (NCM ${fmtNcm(ncm.codigo)}), item de R$ 100,00:\n`
+      + `- ${linha(d1, r.ra)}\n- ${linha(d2, r.rb)}\n`
+      + `Diferença: ${dif > 0 ? "+" : ""}${brl(dif)} nos tributos novos.${outras}\n`
+      + "O detalhe está na aba Comparar datas.",
+      { ncm: ncm.codigo, cClassTrib, data_1: d1, data_2: d2, tributos_1: t(r.ra).tributos, tributos_2: t(r.rb).tributos, diferenca: dif },
+    );
+  }
+
+  async function consultarNcm(p) {
+    const termo = String(p.termo || "").trim();
+    if (termo.length < 2) return falha(400, "parametro_ausente", "Falta o nome do produto.", { campo: "termo" });
+    const palavras = semAcento(termo).split(/[^a-z0-9]+/).filter((x) => x.length > 1);
+    const achados = (await ncmsComNome(dataOp())).filter((n) => palavras.every((x) => n.busca.includes(x)));
+    $("#busca-ncm").value = termo;
+    trocarAba("consultar");
+    destacar("#res-ncm");
+    if (!achados.length) return ok(`Não achei NCM para "${termo}". Tente outro nome.`, { ncms: [] });
+    const lista = achados.slice(0, MAX_OPCOES).map((n) => `- ${fmtNcm(n.codigo)} — ${n.desc}`).join("\n");
+    return ok(`NCMs para "${termo}"${achados.length > MAX_OPCOES ? ` (${MAX_OPCOES} de ${achados.length})` : ""}:\n${lista}`,
+      { ncms: achados.slice(0, MAX_OPCOES).map((n) => n.codigo) });
+  }
+
+  const ACOES = { comparar_tributacao: compararTributacao, consultar_ncm: consultarNcm };
+
+  async function executar(textoPedido) {
+    let pedido;
+    try { pedido = JSON.parse(textoPedido); } catch { return falha(400, "pedido_invalido", "JSON inválido."); }
+    const acao = ACOES[pedido && pedido.acao];
+    if (!acao) return falha(400, "acao_desconhecida", "Ação não declarada.");
+    try {
+      const [status, corpo] = await acao(pedido.parametros || {});
+      return [status, { id_pedido: pedido.id_pedido ?? null, ...corpo }];
+    } catch (e) {
+      return falha(500, "falha_execucao", "Erro na calculadora: " + e.message);
+    }
+  }
+
+  /* ------------------------------------------------------------------ na tela */
+  function destacar(sel) {
+    const el = $(sel);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("ponte-destaque");
+    void el.offsetWidth; // reinicia a animação
+    el.classList.add("ponte-destaque");
+  }
+
+  function oferecerRestaurar() {
+    if (!Ponte.notaGuardada) return;
+    const st = $("#cmp-status");
+    const n = Ponte.notaGuardada.length;
+    st.insertAdjacentHTML("beforeend", ` <button type="button" class="chip" id="ponte-restaurar">Restaurar a nota anterior (${n} ${n === 1 ? "item" : "itens"})</button>`);
+    $("#ponte-restaurar").addEventListener("click", () => {
+      estado.itens = Ponte.notaGuardada;
+      Ponte.notaGuardada = null;
+      renderizarItens();
+      salvar();
+      trocarAba("calcular");
+    }, { once: true });
+  }
+
+  /* ------------------------------------------------------------------ escuta do painel */
+  async function escutar() {
+    for (;;) {
+      try {
+        const r = await fetch("/painel/ponte/proximo", { cache: "no-store" });
+        if (r.status === 200) {
+          const { interno, pedido } = await r.json();
+          const [status, corpo] = await executar(pedido);
+          await fetch(`/painel/ponte/resposta?interno=${encodeURIComponent(interno)}&status=${status}`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+          });
+        } else if (r.status !== 204) {
+          await new Promise((ok) => setTimeout(ok, 5000));
+        }
+      } catch {
+        await new Promise((ok) => setTimeout(ok, 5000)); // painel encerrado ou reiniciando
+      }
+    }
+  }
+
+  /** Botão "Perguntar ao Aprendiz" no topo, só se o Aprendiz estiver instalado. */
+  async function mostrarBotao() {
+    try {
+      const { disponivel } = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json();
+      if (!disponivel) return;
+    } catch { return; }
+    const b = document.createElement("button");
+    b.className = "chip chip-aprendiz";
+    b.id = "btn-aprendiz";
+    b.title = "Abre o Aprendiz ao lado. Peça, por exemplo: compara o imposto do café entre hoje e 01/03/2027";
+    b.textContent = "Perguntar ao Aprendiz";
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { await fetch("/painel/ponte/abrir-assistente", { method: "POST" }); } finally { setTimeout(() => { b.disabled = false; }, 3000); }
+    });
+    $("#btn-zerar").before(b);
+  }
+
+  return { iniciar() { mostrarBotao(); escutar(); }, notaGuardada: null, resolverItem, executar };
+})();
+
+Ponte.iniciar();

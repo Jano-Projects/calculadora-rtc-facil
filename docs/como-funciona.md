@@ -112,6 +112,19 @@ As dependências do Maven ficam no cache padrão do usuário (`~/.m2`). Para "ze
 | `GET /painel/log` | Últimas 200 linhas do log mais recente. |
 | `GET /painel/ncm-classificacoes` | Relação NCM × classificação tributária da versão em uso (base das sugestões da tela). |
 | `POST /painel/encerrar` | Encerra o painel e o motor oficial (botão *Encerrar a calculadora* e atalho *Encerrar*). |
+| `GET /painel/ponte/proximo` | Ponte Jano: a tela espera (até 20 s) um pedido do Aprendiz. 204 = nenhum. Só da própria máquina. |
+| `POST /painel/ponte/resposta?interno=N&status=S` | Ponte Jano: a tela devolve a resposta do pedido `N`. Só da própria máquina. |
+| `GET /painel/ponte/assistente` | `{"disponivel": true}` se o Aprendiz estiver instalado (mostra o botão). Só da própria máquina. |
+| `POST /painel/ponte/abrir-assistente` | Abre o Aprendiz em modo ferramenta, com o comando do manifesto `aprendiz.json`. Só da própria máquina. |
+
+## Ponte Jano (Aprendiz)
+
+A calculadora segue o contrato da [Ponte Jano](https://github.com/Jano-Projects/aprendiz-dev/blob/main/docs/referencia/ponte.md), que deixa o Aprendiz comandá-la:
+
+- **Ao abrir**, o painel grava o manifesto `calculadora-rtc.json` (ações `comparar_tributacao` e `consultar_ncm`) em `~/.local/share/jano/ferramentas/` (Windows: `%LOCALAPPDATA%\Jano\ferramentas\`) e abre um canal só em `127.0.0.1`, numa porta escolhida pelo sistema, com um token novo. Porta e token ficam num arquivo privado (`~/.local/state/jano/ponte/`, permissão 600), apagado ao fechar.
+- **Quem executa é a tela** (`web/ponte.js`): o painel Java só repassa o pedido por `/painel/ponte/proximo` e devolve ao Aprendiz o que a tela responder. Assim o Aprendiz faz o que uma pessoa faria (preenche, troca de aba, calcula) e o resultado aparece na tela, destacado. Sem nenhuma aba aberta, o painel abre a tela no navegador e espera até 20 s.
+- **Segurança**: o canal do Aprendiz exige o token; as rotas `/painel/ponte/*` recusam qualquer acesso que não venha da própria máquina, mesmo com `--rede`.
+- O painel não lê o pedido: a tela valida tudo. O JSON que o Java precisa ler (o `aprendiz.json`, para o botão) é lido sem bibliotecas.
 
 ## Versão instalada: lançadores e instaladores
 

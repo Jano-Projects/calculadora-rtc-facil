@@ -460,3 +460,10 @@ td.diverge { background: var(--ambar-claro); color: var(--ambar); }
 }
 .simples-ad .tabela-rolagem { max-width: 760px; }
 .tabela-rolagem:has(> .tab-nfe-tot) { max-width: 640px; margin-bottom: 1rem; }
+
+/* Ponte Jano: botão do Aprendiz e destaque do que ele acabou de fazer na tela */
+.chip-aprendiz { border-color: var(--fiscal); color: var(--fiscal); background: var(--fiscal-claro); }
+.chip-aprendiz:hover, .chip-aprendiz:focus-visible { background: var(--fiscal); color: var(--branco); }
+.ponte-destaque { animation: ponte-destaque 2.4s ease-out; border-radius: var(--raio); }
+@keyframes ponte-destaque { 0%, 30% { box-shadow: 0 0 0 4px var(--fiscal); } 100% { box-shadow: 0 0 0 4px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ponte-destaque { animation: none; outline: 3px solid var(--fiscal); } }
