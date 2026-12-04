@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.11.2 — 2026-12-04
+
+- **Instalação do motor oficial mais resistente ao HTTP 429**: o Maven Wrapper (o primeiro arquivo baixado para compilar a calculadora oficial) é procurado antes no repositório local do Maven (`~/.m2/repository`), e a cópia baixada fica guardada lá. No teste diário do GitHub, cujo cache já guarda essa pasta, ele deixa de ser baixado do repositório central a cada execução; foi lá que o teste do Fedora falhou por excesso de pedidos.
+
 ## 1.11.1 — 2026-12-04
 
 - **Pedido do Aprendiz logo depois de recarregar a página não se perde mais.** A tela avisa o painel quando é recarregada ou fechada, e o pedido que chegaria à tela antiga vai para a nova. Antes, o primeiro pedido nos 20 segundos seguintes podia ficar sem resposta.

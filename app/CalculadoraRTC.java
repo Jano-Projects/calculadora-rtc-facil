@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.11.1";
+    static final String VERSAO_PAINEL = "1.11.2";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -827,6 +827,20 @@ public class CalculadoraRTC {
             }
         }
         Files.createDirectories(jar.getParent());
+        // O mesmo arquivo no repositório local do Maven (~/.m2/repository), quando já foi baixado antes: evita
+        // o download, que o repositório central às vezes recusa por excesso de pedidos (HTTP 429), sobretudo
+        // nas máquinas compartilhadas do GitHub. Depois de baixar, a cópia fica lá para a próxima vez.
+        Path local = null;
+        int i = url.indexOf("/maven2/");
+        if (i >= 0) {
+            local = Paths.get(System.getProperty("user.home"), ".m2", "repository").resolve(url.substring(i + "/maven2/".length())).normalize();
+            if (!local.startsWith(Paths.get(System.getProperty("user.home"), ".m2", "repository"))) local = null;
+        }
+        if (local != null && tamanho(local) > 0) {
+            Files.copy(local, jar, StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(log, "maven-wrapper.jar copiado de " + local + "\n", StandardOpenOption.APPEND);
+            return;
+        }
         IOException ultimo = null;
         final int tentativas = 5;
         for (int tentativa = 1; tentativa <= tentativas; tentativa++) {
@@ -834,6 +848,14 @@ public class CalculadoraRTC {
                 baixar(url, jar);
                 if (tamanho(jar) > 0) {
                     Files.writeString(log, "maven-wrapper.jar baixado de " + url + "\n", StandardOpenOption.APPEND);
+                    if (local != null) {
+                        try {
+                            Files.createDirectories(local.getParent());
+                            Files.copy(jar, local, StandardCopyOption.REPLACE_EXISTING);
+                        } catch (IOException e) {
+                            // só uma cópia para a próxima vez: sem ela, baixa de novo
+                        }
+                    }
                     return;
                 }
             } catch (IOException e) {
