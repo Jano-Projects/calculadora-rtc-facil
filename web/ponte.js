@@ -37,6 +37,10 @@ const Ponte = (() => {
 
   /** Acha o NCM de um item: código (com ou sem pontos), escolha anterior ("1806.31.10 — ...") ou nome. */
   async function resolverItem(texto, data) {
+    // A relação NCM × classificação e as classificações da data carregam em segundo plano ao abrir; um pedido
+    // logo na abertura as espera, senão a classificação sugerida cairia no padrão (000001).
+    if (!relacao) await carregarRelacao();
+    if (!classificacoes.length) await carregarClassificacoes(dataOp());
     const ncms = await ncmsComNome(data);
     if (!ncms.length) return { erro: falha(500, "falha_execucao", "A lista de NCM ainda não carregou. Espere a calculadora terminar de preparar e peça de novo.") };
     const digitos = String(texto).replace(/\D/g, "");
@@ -159,7 +163,13 @@ const Ponte = (() => {
     await calcular();
     const st = $("#calc-status");
     if (!estado.ultimoCalculo || !estado.ultimoCalculo.resultado) {
-      return falha(400, "falha_execucao", (st && st.textContent) || "O cálculo não terminou.");
+      let msg = (st && st.textContent) || "O cálculo não terminou.";
+      // De 2029 em diante a calculadora não estima o IBS: diz onde informar, em vez de só repetir a validação.
+      if (/alíquotas de CBS e IBS/.test(msg)) {
+        msg += ` Para ${anoDe(dataOp())}, a base oficial não traz a alíquota de referência e não há estimativa para`
+          + " o que falta: preencha o quadro de alíquotas na aba Calcular nota e peça *calcula a nota*.";
+      }
+      return falha(400, "falha_execucao", msg);
     }
     destacar("#calc-status");
     return resumirNota();
@@ -172,10 +182,10 @@ const Ponte = (() => {
     const { ncm, erro } = await resolverItem(p.item, p.data);
     if (erro) return erro;
     if (estado.itens.length) Ponte.notaGuardada = estado.itens.map((i) => ({ ...i }));
+    $("#op-data").value = p.data;
+    await aoMudarData();   // classificações e alíquotas de referência da nova data, antes de montar o item
     estado.itens = [itemDoNcm(ncm, p.data, 100).item];
     renderizarItens();
-    $("#op-data").value = p.data;
-    await aoMudarData();   // carrega as classificações e as alíquotas de referência da nova data antes de calcular
     const r = await calcularNotaDaTela();
     if (r[0] === 200 && Ponte.notaGuardada) {
       oferecerRestaurar("#calc-status");
@@ -245,10 +255,15 @@ const Ponte = (() => {
   }
 
   /* ------------------------------------------------------------------ escuta do painel */
+  // Identifica esta tela. Ao recarregar ou fechar, ela avisa o painel: a espera dela que ainda estiver aberta
+  // lá devolve à fila o pedido que chegar, em vez de entregá-lo a uma tela que já não existe.
+  const TELA = Math.random().toString(36).slice(2, 10);
+  addEventListener("pagehide", () => navigator.sendBeacon("/painel/ponte/saindo?tela=" + TELA));
+
   async function escutar() {
     for (;;) {
       try {
-        const r = await fetch("/painel/ponte/proximo", { cache: "no-store" });
+        const r = await fetch("/painel/ponte/proximo?tela=" + TELA, { cache: "no-store" });
         if (r.status === 200) {
           const { interno, pedido } = await r.json();
           const [status, corpo] = await executar(pedido);

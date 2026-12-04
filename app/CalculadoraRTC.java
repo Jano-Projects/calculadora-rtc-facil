@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.11.0";
+    static final String VERSAO_PAINEL = "1.11.1";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1115,6 +1115,7 @@ public class CalculadoraRTC {
                     ex.getResponseBody().write(b);
                 }
                 case "/painel/ponte/proximo" -> Ponte.proximo(ex);
+                case "/painel/ponte/saindo" -> Ponte.saindo(ex);
                 case "/painel/ponte/resposta" -> Ponte.resposta(ex);
                 case "/painel/ponte/assistente" -> Ponte.assistente(ex);
                 case "/painel/ponte/abrir-assistente" -> Ponte.abrirAssistente(ex);
@@ -1273,7 +1274,9 @@ public class CalculadoraRTC {
         static final int MAX_CORPO = 64 * 1024;
         static final long ESPERA_RESPOSTA_MS = 90_000;  // a comparação calcula duas datas no motor oficial
         static final long TELA_VIVA_MS = 30_000;        // a tela pede /painel/ponte/proximo a cada ~20 s
-        static final LinkedBlockingQueue<String[]> fila = new LinkedBlockingQueue<>();      // {interno, corpo}
+        static final LinkedBlockingDeque<String[]> fila = new LinkedBlockingDeque<>();      // {interno, corpo}
+        /** Telas que foram fechadas ou recarregadas (aviso do pagehide): a espera delas não recebe mais pedidos. */
+        static final Set<String> telasFechadas = ConcurrentHashMap.newKeySet();
         static final ConcurrentHashMap<String, CompletableFuture<String[]>> esperando = new ConcurrentHashMap<>();
         static final AtomicLong sequencia = new AtomicLong();
         static final AtomicLong ultimaTela = new AtomicLong();
@@ -1514,8 +1517,32 @@ public class CalculadoraRTC {
                 p = null;
             }
             ultimaTela.set(System.currentTimeMillis());
+            String tela = parametro(ex, "tela");
+            if (p != null && tela != null && telasFechadas.remove(tela)) {
+                fila.addFirst(p);   // a tela desta espera já foi embora: o pedido fica para a tela nova
+                p = null;
+            }
             if (p == null) { ex.sendResponseHeaders(204, -1); return; }
             responderJson(ex, 200, "{\"interno\": \"" + p[0] + "\", \"pedido\": \"" + escJson(p[1]) + "\"}");
+        }
+
+        /** A tela avisa que está saindo (recarregou ou fechou): POST /painel/ponte/saindo?tela=ID. */
+        static void saindo(HttpExchange ex) throws IOException {
+            if (!daPropriaMaquina(ex)) return;
+            String tela = parametro(ex, "tela");
+            if (tela != null && tela.matches("[a-z0-9]{1,16}") && telasFechadas.size() < 1000) telasFechadas.add(tela);
+            ex.sendResponseHeaders(204, -1);
+        }
+
+        /** Valor de um parâmetro da URL (só letras e números), ou null. */
+        static String parametro(HttpExchange ex, String nome) {
+            for (String par : Objects.requireNonNullElse(ex.getRequestURI().getRawQuery(), "").split("&")) {
+                if (par.startsWith(nome + "=")) {
+                    String v = par.substring(nome.length() + 1);
+                    return v.matches("[A-Za-z0-9]{1,16}") ? v : null;
+                }
+            }
+            return null;
         }
 
         /** A tela devolve a resposta de um pedido: POST /painel/ponte/resposta?interno=N&status=200, corpo = JSON. */

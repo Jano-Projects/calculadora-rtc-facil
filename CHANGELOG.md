@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.11.1 — 2026-12-04
+
+- **Pedido do Aprendiz logo depois de recarregar a página não se perde mais.** A tela avisa o painel quando é recarregada ou fechada, e o pedido que chegaria à tela antiga vai para a nova. Antes, o primeiro pedido nos 20 segundos seguintes podia ficar sem resposta.
+- *calcula o café em 01/07/2027* logo ao abrir a calculadora espera as classificações da data: o item recebe a classificação sugerida para o NCM (o café, 200003), e não a padrão (000001).
+- De 2029 em diante, quando falta a alíquota do IBS (a base oficial não traz e não há estimativa), a resposta ao Aprendiz diz onde preencher, em vez de só repetir a validação.
+
 ## 1.11.0 — 2026-12-04
 
 - **O Aprendiz edita e calcula a nota da tela**:
