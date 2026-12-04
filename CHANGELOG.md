@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.12.1 — 2026-12-04
+
+- A oferta de instalar o Aprendiz na primeira abertura não aparece com motor externo (`--api-externa`, usado no desenvolvimento e nos testes automáticos): a janela cobria a tela e reprovava o teste de tela da Verificação. Para quem usa a calculadora, nada muda.
+
 ## 1.12.0 — 2026-12-04
 
 - **Instalar o Aprendiz pela própria calculadora.** Na primeira abertura sem o Aprendiz, uma janela explica o que ele faz e oferece **Instalar o Aprendiz** (uma vez só; depois, pelo botão **Perguntar ao Aprendiz**). A calculadora baixa da página de versões do Aprendiz o instalador do sistema (.msi no Windows, .deb no Debian/Ubuntu, .rpm no Fedora), confere o SHA-256 publicado e abre o instalador oficial: no Windows, o Windows Installer pede o administrador; no Linux, o sistema pede a senha. Ao terminar, o botão já abre o Aprendiz. Sem internet ou em outro sistema, a janela oferece a página para baixar.

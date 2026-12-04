@@ -349,7 +349,7 @@ const Ponte = (() => {
     try {
       if (localStorage.getItem("aprendiz-nao-oferecer") || localStorage.getItem("aprendiz-oferecido")) return;
       const estado = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json();
-      if (estado.disponivel !== false) return;
+      if (estado.disponivel !== false || estado.oferecer === false) return;
       localStorage.setItem("aprendiz-oferecido", "1");
       oferecerAprendiz(estado, true);
     } catch { /* sem painel ou sem armazenamento: o botão continua oferecendo */ }

@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.12.0";
+    static final String VERSAO_PAINEL = "1.12.1";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1697,7 +1697,10 @@ public class CalculadoraRTC {
             for (Path p : pastas) onde.append(onde.length() == 0 ? "" : ", ").append('"').append(escJson(p.resolve("aprendiz.json").toString())).append('"');
             responderJson(ex, 200, "{\"disponivel\": " + (comandoDoAprendiz() != null) + ", \"procurei\": [" + onde + "]"
                     + ", \"instalacao\": {\"estado\": \"" + InstalarAprendiz.estado + "\", \"mensagem\": \""
-                    + escJson(InstalarAprendiz.mensagem) + "\"}, \"pode_instalar\": " + InstalarAprendiz.suportado() + "}");
+                    + escJson(InstalarAprendiz.mensagem) + "\"}, \"pode_instalar\": " + InstalarAprendiz.suportado()
+                    // Com motor externo (desenvolvimento e testes automáticos), a oferta da primeira abertura não aparece
+                    // sozinha: a janela cobriria a tela que o teste usa. O botão continua oferecendo.
+                    + ", \"oferecer\": " + (apiExterna == null) + "}");
         }
 
         /** Começa a instalar o Aprendiz (baixa o instalador oficial e o abre). A tela acompanha por /assistente. */
