@@ -109,7 +109,33 @@ const Ponte = (() => {
       { ncms: achados.slice(0, MAX_OPCOES).map((n) => n.codigo) });
   }
 
-  const ACOES = { comparar_tributacao: compararTributacao, consultar_ncm: consultarNcm };
+  /** Ação de consulta: o que está na nota da tela e o resultado do último cálculo (só lê, não muda nada). */
+  async function resumirNota() {
+    const itens = estado.itens || [];
+    const uf = $("#op-uf")?.value || "";
+    const mun = $("#op-mun")?.selectedOptions[0]?.textContent || "";
+    const data = $("#op-data")?.value || "";
+    if (!itens.length) return ok("A nota da tela está vazia. Adicione itens na aba Calcular nota, ou peça uma comparação: *qual a diferença de imposto do café entre hoje e 01/03/2027*.", { itens: 0 });
+    const valor = (v) => { const n = Number(String(v).replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) && String(v).trim() !== "" ? brl(n) : (v || "sem valor"); };
+    const linhas = itens.slice(0, 15).map((i, n) => `- ${String(n + 1).padStart(2, "0")} ${i.descricao || "(sem descrição)"}`
+      + ` (${i.tipo === "nbs" ? "NBS" : "NCM"} ${i.codigo || "?"}${i.cClassTrib ? ", classificação " + i.cClassTrib : ""}): ${valor(i.valor)}`);
+    let texto = `Nota de ${data ? fmtData(data) : "data não informada"}${mun ? ` em ${mun}/${uf}` : ""}, com ${itens.length} ${itens.length === 1 ? "item" : "itens"}:\n`
+      + linhas.join("\n") + (itens.length > 15 ? `\n- … e mais ${itens.length - 15}` : "");
+    const c = estado.ultimoCalculo;
+    if (c && c.resultado && c.resultado.tot) {
+      const t = c.resultado.tot;
+      texto += `\n\nÚltimo cálculo (${fmtData(c.data)}): tributos novos de **${brl(t.tributos)}** (CBS ${brl(t.cbs)}, IBS ${brl(t.ibs)}${t.is ? `, IS ${brl(t.is)}` : ""})`
+        + (t.valor ? `, ${(t.tributos / t.valor * 100).toFixed(2).replace(".", ",")}% do valor dos itens` : "") + "."
+        + (c.resultado.comErro ? ` **${c.resultado.comErro} item(ns) com erro ficaram fora do total**: veja a coluna Situação.` : "")
+        + "\nSe você mudou a nota depois, calcule de novo para atualizar.";
+    } else {
+      texto += "\n\nA nota ainda não foi calculada: clique em **Calcular** na aba Calcular nota.";
+    }
+    trocarAba("calcular");
+    return ok(texto, { itens: itens.length, calculado: !!(c && c.resultado) });
+  }
+
+  const ACOES = { comparar_tributacao: compararTributacao, consultar_ncm: consultarNcm, resumir_nota: resumirNota };
 
   async function executar(textoPedido) {
     let pedido;

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.10.0 — 2026-12-04
+
+- **O Aprendiz responde sobre a nota da tela**: *resume a nota* mostra os itens (descrição, NCM, classificação e valor), o local, a data e o resultado do último cálculo, avisando quando há item com erro fora do total. Só lê: não muda nada na nota.
+- Com o Aprendiz 2.11, *o que posso pedir aqui?* lista as ações da calculadora, e as sugestões clicáveis aparecem acima da caixa de mensagem.
+
 ## 1.9.3 — 2026-12-04
 
 - O botão **Perguntar ao Aprendiz** fica sempre visível no topo. Antes ele sumia quando o Aprendiz não era encontrado, sem dizer por quê. Agora, sem o Aprendiz, ele explica o que é, mostra onde procurou e oferece a página para baixar.
