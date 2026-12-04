@@ -168,18 +168,30 @@ const Ponte = (() => {
     }
   }
 
-  /** Botão "Perguntar ao Aprendiz" no topo, só se o Aprendiz estiver instalado. */
+  const PAGINA_DO_APRENDIZ = "https://github.com/Jano-Projects/aprendiz-dev/releases/latest";
+
+  /** Sem o Aprendiz: explica o que é, onde procurou e oferece a página para baixar. */
+  function explicarQueFalta(procurei) {
+    const msg = "O Aprendiz não foi encontrado neste computador.\n\n"
+      + "Ele é o assistente do Projeto Jano que executa os seus pedidos aqui na calculadora (compara datas, procura NCM) "
+      + "e tira dúvidas sobre a reforma, conversando em português e sem internet.\n\n"
+      + "Procurei o aviso de instalação em:\n" + (procurei || []).join("\n")
+      + "\n\nSe ele já está instalado, abra-o uma vez pelo menu do sistema e tente de novo.\n\n"
+      + "Abrir a página para baixar o Aprendiz?";
+    if (window.confirm(msg)) window.open(PAGINA_DO_APRENDIZ, "_blank", "noopener");
+  }
+
+  /** Botão "Perguntar ao Aprendiz" no topo, sempre visível (sem o Aprendiz, ele explica como obter). */
   async function mostrarBotao() {
-    try {
-      const { disponivel } = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json();
-      if (!disponivel) return;
-    } catch { return; }
     const b = document.createElement("button");
     b.className = "chip chip-aprendiz";
     b.id = "btn-aprendiz";
     b.title = "Abre o Aprendiz ao lado. Peça, por exemplo: compara o imposto do café entre hoje e 01/03/2027";
     b.textContent = "Perguntar ao Aprendiz";
     b.addEventListener("click", async () => {
+      let estado = {};
+      try { estado = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json(); } catch { /* segue: o abrir avisa */ }
+      if (estado.disponivel === false) { explicarQueFalta(estado.procurei); return; }
       b.disabled = true;
       b.textContent = "Abrindo o Aprendiz...";
       try {

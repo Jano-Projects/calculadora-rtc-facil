@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.9.2";
+    static final String VERSAO_PAINEL = "1.9.3";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1489,7 +1489,12 @@ public class CalculadoraRTC {
         /** A tela pergunta se o Aprendiz está instalado (para mostrar o botão). */
         static void assistente(HttpExchange ex) throws IOException {
             if (!daPropriaMaquina(ex)) return;
-            responderJson(ex, 200, "{\"disponivel\": " + (comandoDoAprendiz() != null) + "}");
+            // "procurei": onde o aviso de instalação foi procurado, para a tela explicar quando não acha
+            StringBuilder onde = new StringBuilder();
+            List<Path> pastas = new ArrayList<>(pastasFerramentas());
+            Collections.reverse(pastas);
+            for (Path p : pastas) onde.append(onde.length() == 0 ? "" : ", ").append('"').append(escJson(p.resolve("aprendiz.json").toString())).append('"');
+            responderJson(ex, 200, "{\"disponivel\": " + (comandoDoAprendiz() != null) + ", \"procurei\": [" + onde + "]}");
         }
 
         /** Abre o Aprendiz em modo ferramenta, como painel desta calculadora. */

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.9.3 — 2026-12-04
+
+- O botão **Perguntar ao Aprendiz** fica sempre visível no topo. Antes ele sumia quando o Aprendiz não era encontrado, sem dizer por quê. Agora, sem o Aprendiz, ele explica o que é, mostra onde procurou e oferece a página para baixar.
+- Com o Aprendiz 2.10.4 ou mais novo, o instalador dele avisa a máquina inteira: o botão funciona para todos os usuários do computador, mesmo quando quem instalou foi outra conta (a da TI, por exemplo).
+
 ## 1.9.2 — 2026-12-04
 
 - **Instalador do Windows agora é `.msi`** (Windows Installer, montado com o WiX), o mesmo padrão do JasperLivre e do Aprendiz. Em computadores de empresa, o antivírus barrava o instalador anterior (Inno Setup) logo ao abrir; o Windows Installer é o formato que esses ambientes costumam liberar. Instala em *Arquivos de Programas*, para todos os usuários (pede administrador), com os mesmos atalhos (Menu Iniciar, *Encerrar a Calculadora RTC* e Área de Trabalho) e a opção de abrir no fim. Ao desinstalar, encerra a calculadora aberta e apaga o Java e o motor baixados; numa atualização, eles continuam.
