@@ -327,6 +327,8 @@ const Ponte = (() => {
         try { e = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json(); } catch { /* tenta de novo */ }
         const inst = e.instalacao || {};
         situacao.textContent = inst.mensagem || "Instalando...";
+        trabalhando(situacao, true);
+        if (e.disponivel || inst.estado === "pronto" || inst.estado === "falhou") trabalhando(situacao, false);
         if (e.disponivel || inst.estado === "pronto") {
           situacao.textContent = e.disponivel ? "Pronto: o Aprendiz está instalado. Clique em Perguntar ao Aprendiz."
             : inst.mensagem;

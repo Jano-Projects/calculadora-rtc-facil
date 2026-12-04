@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.13.0 — 2026-12-04
+
+- **Feedback das ações demoradas**: enquanto calcula a nota, compara as duas datas, calcula os cenários antes/depois, confere uma NF-e ou instala o Aprendiz, a linha de status mostra um círculo girando ao lado do texto (*Calculando…*, *Conferindo…*) até terminar. O botão da ação continua desabilitado nesse tempo.
+
 ## 1.12.2 — 2026-12-04
 
 - O código volta a compilar sem avisos no Java 25 (o comentário de documentação da Ponte tinha ficado solto, o que o Java 25 acusa).

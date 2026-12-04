@@ -159,6 +159,13 @@ main { max-width: 1320px; margin: 0 auto; padding: 1.5rem; }
 .calcular-barra { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
 .calc-status { color: var(--tinta-2); }
 .calc-status.erro { color: var(--erro); }
+/* Trabalhando (1.13): círculo girando antes do texto enquanto a ação roda. */
+.trabalhando::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -1px;
+  border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: girar .8s linear infinite;
+}
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .trabalhando::before { animation-duration: 2.4s; } }
 
 /* ---------------------------------------------------------------- grade principal */
 .grade { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1.5rem; align-items: start; }

@@ -897,6 +897,15 @@ const nomeEstado = {
 };
 const selo = (e) => { const [t, c] = nomeEstado[e] || [e, ""]; return `<span class="selo ${c}">${esc(t)}</span>`; };
 
+/* ====================================================================== feedback de espera */
+/** Liga ou desliga o "trabalhando" de uma linha de status (1.13): um círculo girando ao lado do texto, para
+ *  um cálculo demorado não parecer travado. O botão da ação já fica desabilitado enquanto isso. */
+function trabalhando(st, ligado) {
+  if (!st) return;
+  st.classList.toggle("trabalhando", ligado);
+  st.setAttribute("aria-busy", ligado ? "true" : "false");
+}
+
 /* ====================================================================== calcular */
 /** Botão Calcular: calcula a nota pelo regime de quem emite (calcularNota, em simples.js: regime regular pela
  *  rota de observabilidade, que devolve também a memória de cálculo; Simples pela calculadora do Simples) e mostra
@@ -907,6 +916,7 @@ async function calcular() {
   $$(".caixa.invalida").forEach((c) => c.classList.remove("invalida"));
   st.className = "calc-status";
   st.textContent = "Calculando...";
+  trabalhando(st, true);
   btn.disabled = true;
   try {
     const data = dataOp();
@@ -928,6 +938,7 @@ async function calcular() {
     st.textContent = e.message;
     estado.ultimoCalculo = { enviado: null, recebido: e.corpo || e.message };
   } finally {
+    trabalhando(st, false);
     btn.disabled = false;
   }
 }
@@ -1077,6 +1088,7 @@ async function comparar() {
   await renderizarPainelComparacao();
   st.className = "calc-status";
   st.textContent = "Calculando as duas datas...";
+  trabalhando(st, true);
   $("#btn-comparar").disabled = true;
   const avisosCmp = [];
   try {
@@ -1107,6 +1119,7 @@ async function comparar() {
     st.className = "calc-status erro";
     st.textContent = e.message;
   } finally {
+    trabalhando(st, false);
     $("#btn-comparar").disabled = false;
   }
 }
@@ -1355,6 +1368,7 @@ async function calcularAntesDepois() {
     st.textContent = `Preencha as alíquotas de CBS e IBS do cenário Depois (quadro "Cenários").`; return;
   }
   st.className = "calc-status"; st.textContent = "Calculando...";
+  trabalhando(st, true);
   $("#btn-antesdepois").disabled = true;
   try {
     const fator = fatorIcmsIss(anoDe(d));
@@ -1430,6 +1444,7 @@ async function calcularAntesDepois() {
   } catch (e) {
     st.className = "calc-status erro"; st.textContent = e.message;
   } finally {
+    trabalhando(st, false);
     $("#btn-antesdepois").disabled = false;
   }
 }

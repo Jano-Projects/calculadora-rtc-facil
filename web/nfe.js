@@ -257,6 +257,7 @@ async function conferirNfe() {
     if (aliq.cbs === null || aliq.ibsEstadual === null || aliq.ibsMunicipal === null) { st.textContent = "Preencha as alíquotas de CBS e IBS."; return; }
   }
   st.className = "calc-status"; st.textContent = "Conferindo com a calculadora oficial...";
+  trabalhando(st, true);
   $("#btn-conferir").disabled = true;
   try {
     const bases = await basesOficiais(n);
@@ -293,6 +294,7 @@ async function conferirNfe() {
   } catch (e) {
     st.className = "calc-status erro"; st.textContent = e.message;
   } finally {
+    trabalhando(st, false);
     $("#btn-conferir").disabled = false;
   }
 }
@@ -373,6 +375,7 @@ async function conferirNfeSimples(n) {
   const st = $("#nfe-status"), c = n.cab, d = c.dhEmi.slice(0, 10), crt = c.emitente.crt;
   const em = emitente();
   st.className = "calc-status"; st.textContent = "Conferindo...";
+  trabalhando(st, true);
   $("#btn-conferir").disabled = true;
   try {
     let linhas, enviado = null, recebido = null;
@@ -442,6 +445,7 @@ async function conferirNfeSimples(n) {
   } catch (e) {
     st.className = "calc-status erro"; st.textContent = e.message;
   } finally {
+    trabalhando(st, false);
     $("#btn-conferir").disabled = false;
   }
 }
