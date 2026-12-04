@@ -132,8 +132,8 @@ Os instaladores colocam os **mesmos arquivos** da versão portátil (`app/`, `we
 
 | | Windows | Debian, Ubuntu, Fedora |
 |---|---|---|
-| Instalador | `CalculadoraRTC-<versão>-instalador-windows.exe` (Inno Setup, `empacotar/windows/calculadora-rtc.iss`) | `.deb` e `.rpm` (`empacotar/linux/`) |
-| Programa | `%LOCALAPPDATA%\Programs\Calculadora RTC` (ou *Arquivos de Programas*, se instalado para todos) | `/usr/share/calculadora-rtc` |
+| Instalador | `CalculadoraRTC-<versão>-instalador-windows.msi` (Windows Installer com WiX, `empacotar/windows/instalador.json`) | `.deb` e `.rpm` (`empacotar/linux/`) |
+| Programa | `C:\Program Files\Calculadora RTC` (*Arquivos de Programas*, para todos os usuários) | `/usr/share/calculadora-rtc` |
 | Lançador (o ícone) | `CalculadoraRTC.exe` (`empacotar/windows/Lancador.cs`, sem console) | `/usr/bin/calculadora-rtc` (`empacotar/linux/calculadora-rtc`) |
 | Dados (Java, motor, registros) | `%LOCALAPPDATA%\CalculadoraRTC` | `~/.local/share/calculadora-rtc` |
 | Encerrar | Menu Iniciar → *Encerrar a Calculadora RTC* | Menu de aplicativos → botão direito no ícone → *Encerrar a calculadora* |

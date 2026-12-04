@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.9.2 — 2026-12-04
+
+- **Instalador do Windows agora é `.msi`** (Windows Installer, montado com o WiX), o mesmo padrão do JasperLivre e do Aprendiz. Em computadores de empresa, o antivírus barrava o instalador anterior (Inno Setup) logo ao abrir; o Windows Installer é o formato que esses ambientes costumam liberar. Instala em *Arquivos de Programas*, para todos os usuários (pede administrador), com os mesmos atalhos (Menu Iniciar, *Encerrar a Calculadora RTC* e Área de Trabalho) e a opção de abrir no fim. Ao desinstalar, encerra a calculadora aberta e apaga o Java e o motor baixados; numa atualização, eles continuam.
+- **Quem instalou a versão anterior no Windows**: desinstale-a antes (*Aplicativos instalados* → Calculadora RTC Fácil), porque o formato novo não a reconhece. As notas ficam no navegador e não se perdem.
+
 ## 1.9.1 — 2026-12-03
 
 - **Ponte Jano:** as ações da calculadora declaram as palavras que as identificam (imposto, tributo, CBS, IBS… na comparação; NCM ou código na consulta). Com o Aprendiz 2.10.2 ou mais novo, uma dúvida parecida com um comando, como *qual a diferença entre CST e cClassTrib?*, deixa de ser executada como comparação e vai para a base de conhecimento (o addon *Calculadora RTC Fácil · dúvidas e uso* da loja responde).

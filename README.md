@@ -71,7 +71,7 @@ Na página de **[Releases](https://github.com/Jano-Projects/calculadora-rtc-faci
 
 | Sistema | Arquivo | Como instalar |
 |---|---|---|
-| **Windows 10/11** | `CalculadoraRTC-<versão>-instalador-windows.exe` | Dois cliques e *Avançar*. Não pede administrador. |
+| **Windows 10/11** | `CalculadoraRTC-<versão>-instalador-windows.msi` | Dois cliques e *Avançar*. Instala em *Arquivos de Programas* (pede administrador), pelo Windows Installer, o formato que ambientes corporativos costumam liberar. |
 | **Debian, Ubuntu** e derivados | `calculadora-rtc_<versão>_all.deb` | Dois cliques no arquivo, ou `sudo apt install ./calculadora-rtc_<versão>_all.deb` |
 | **Fedora** | `calculadora-rtc-<versão>-1.noarch.rpm` | Dois cliques no arquivo, ou `sudo dnf install ./calculadora-rtc-<versão>-1.noarch.rpm` |
 

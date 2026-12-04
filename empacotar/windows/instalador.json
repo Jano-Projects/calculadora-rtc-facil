@@ -1,0 +1,20 @@
+{
+  "nome": "Calculadora RTC Fácil",
+  "fabricante": "Projeto Jano",
+  "descricao": "CBS, IBS e Imposto Seletivo pela calculadora oficial da Receita Federal",
+  "upgrade_code": "F90E5CC9-D758-4E2B-A543-9526957FA404",
+  "pasta": "Calculadora RTC",
+  "executavel": "CalculadoraRTC.exe",
+  "icone": "empacotar/icone/calculadora-rtc.ico",
+  "licenca": "LICENSE",
+  "site": "https://github.com/Jano-Projects/calculadora-rtc-facil",
+  "suporte": "https://github.com/Jano-Projects/calculadora-rtc-facil/issues",
+  "abrir_agora": "Abrir a Calculadora RTC agora (na primeira vez, baixa o Java e prepara a calculadora oficial)",
+  "atalhos": [
+    {"nome": "Calculadora RTC", "descricao": "CBS, IBS e Imposto Seletivo da Reforma Tributária"},
+    {"nome": "Encerrar a Calculadora RTC", "descricao": "Fecha a calculadora que está aberta", "argumentos": "--encerrar"},
+    {"nome": "Calculadora RTC", "descricao": "CBS, IBS e Imposto Seletivo da Reforma Tributária", "area_de_trabalho": true}
+  ],
+  "encerrar": "\"{exe}\" --encerrar --silencioso",
+  "apagar_ao_desinstalar": ["CalculadoraRTC"]
+}

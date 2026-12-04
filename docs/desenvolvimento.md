@@ -6,7 +6,7 @@
 iniciar.sh, iniciar.bat, scripts/iniciar.ps1   inicialização (JDK portátil)
 empacotar/icone/                                ícone do aplicativo (SVG, PNGs e .ico) e o gerador
 empacotar/linux/                                lançador sem terminal, .desktop e montagem do .deb e do .rpm
-empacotar/windows/                              lançador sem console (C#) e instalador (Inno Setup)
+empacotar/windows/                              lançador sem console (C#) e instalador .msi (WiX: gerar_msi.py + instalador.json)
 dev/notas-da-versao.py                          notas da página de Releases, tiradas do CHANGELOG.md
 app/CalculadoraRTC.java                         gerenciador: atualização, motor, proxy, servidor web
 web/                                            front-end (HTML, CSS e JS puros, sem build)
@@ -121,7 +121,7 @@ sh empacotar/linux/montar-rpm.sh      # saida/calculadora-rtc-<versão>-1.noarch
 python3 empacotar/icone/gerar_icones.py   # só se mudar o desenho do ícone (precisa de rsvg-convert e Pillow)
 ```
 
-O instalador do Windows é montado na CI (compilar `Lancador.cs` e rodar o Inno Setup; os comandos estão no cabeçalho de cada arquivo).
+O instalador do Windows é montado na CI: compila `Lancador.cs`, junta o programa numa pasta, gera a receita do WiX com `empacotar/windows/gerar_msi.py` (a partir de `instalador.json`) e monta o `.msi` com `candle` e `light`. É o mesmo padrão do Aprendiz e do JasperLivre: Windows Installer, em *Arquivos de Programas*.
 
 ## Convenções
 
