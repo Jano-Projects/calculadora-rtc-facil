@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.12.0 — 2026-12-04
+
+- **Instalar o Aprendiz pela própria calculadora.** Na primeira abertura sem o Aprendiz, uma janela explica o que ele faz e oferece **Instalar o Aprendiz** (uma vez só; depois, pelo botão **Perguntar ao Aprendiz**). A calculadora baixa da página de versões do Aprendiz o instalador do sistema (.msi no Windows, .deb no Debian/Ubuntu, .rpm no Fedora), confere o SHA-256 publicado e abre o instalador oficial: no Windows, o Windows Installer pede o administrador; no Linux, o sistema pede a senha. Ao terminar, o botão já abre o Aprendiz. Sem internet ou em outro sistema, a janela oferece a página para baixar.
+
 ## 1.11.2 — 2026-12-04
 
 - **Instalação do motor oficial mais resistente ao HTTP 429**: o Maven Wrapper (o primeiro arquivo baixado para compilar a calculadora oficial) é procurado antes no repositório local do Maven (`~/.m2/repository`), e a cópia baixada fica guardada lá. No teste diário do GitHub, cujo cache já guarda essa pasta, ele deixa de ser baixado do repositório central a cada execução; foi lá que o teste do Fedora falhou por excesso de pedidos.

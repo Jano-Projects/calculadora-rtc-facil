@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.11.2";
+    static final String VERSAO_PAINEL = "1.12.0";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1141,6 +1141,7 @@ public class CalculadoraRTC {
                 case "/painel/ponte/resposta" -> Ponte.resposta(ex);
                 case "/painel/ponte/assistente" -> Ponte.assistente(ex);
                 case "/painel/ponte/abrir-assistente" -> Ponte.abrirAssistente(ex);
+                case "/painel/ponte/instalar-assistente" -> Ponte.instalarAssistente(ex);
                 case "/painel/log" -> {
                     Path l = ultimoLog.get();
                     String txt = l == null ? "(sem log ainda)" : ultimasLinhas(l, 200);
@@ -1291,6 +1292,103 @@ public class CalculadoraRTC {
      * Este lado só faz o meio de campo: canal em 127.0.0.1 com token, fila para a tela (web/ponte.js) e espera
      * pela resposta. Não interpreta o pedido: quem valida e executa é a tela.
      */
+    /**
+     * Instala o Aprendiz a pedido da pessoa (botão da tela): pega a última versão publicada no GitHub, baixa o
+     * instalador do sistema (.msi no Windows, .deb no Debian/Ubuntu, .rpm no Fedora), confere o SHA-256 com o
+     * SHA256SUMS.txt da mesma versão e abre o instalador oficial. No Windows, o próprio Windows Installer pede o
+     * administrador (UAC); no Linux, o pkexec pede a senha (sem ele, o arquivo abre no instalador do sistema).
+     * O instalador do Aprendiz registra o aviso dele na máquina, e o botão "Perguntar ao Aprendiz" passa a abri-lo.
+     */
+    static final class InstalarAprendiz {
+        // CALC_RTC_RELEASE_APRENDIZ: outro endereço, só para testar a instalação sem o GitHub (desenvolvimento)
+        static final String RELEASE = env("CALC_RTC_RELEASE_APRENDIZ",
+                "https://api.github.com/repos/Jano-Projects/aprendiz-dev/releases/latest");
+        static volatile String estado = "parado";      // parado, baixando, instalando, pronto, falhou
+        static volatile String mensagem = "";
+
+        /** Há instalador do Aprendiz para este sistema? (Windows, Debian/Ubuntu ou Fedora, em 64 bits x86.) */
+        static boolean suportado() {
+            String arq = System.getProperty("os.arch", "");
+            if (!arq.equals("amd64") && !arq.equals("x86_64")) return false;
+            return windows() || Files.exists(Paths.get("/usr/bin/dpkg")) || Files.exists(Paths.get("/usr/bin/rpm"));
+        }
+
+        static synchronized void iniciar() {
+            if (estado.equals("baixando") || estado.equals("instalando")) return;
+            estado = "baixando";
+            mensagem = "Procurando a última versão do Aprendiz...";
+            Thread t = new Thread(InstalarAprendiz::instalar, "instalar-aprendiz");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        static void instalar() {
+            try {
+                HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(RELEASE))
+                        .header("User-Agent", "calculadora-rtc-facil").header("Accept", "application/vnd.github+json")
+                        .timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString());
+                if (r.statusCode() != 200) throw new IOException("o GitHub respondeu HTTP " + r.statusCode());
+                List<String> urls = new ArrayList<>();
+                Matcher m = Pattern.compile("\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"").matcher(r.body());
+                while (m.find()) urls.add(m.group(1));
+                String sufixo = windows() ? "-instalador-windows.msi"
+                        : Files.exists(Paths.get("/usr/bin/dpkg")) ? "_amd64.deb" : ".x86_64.rpm";
+                String url = urls.stream().filter(u -> u.endsWith(sufixo)).findFirst()
+                        .orElseThrow(() -> new IOException("a versão publicada não tem instalador " + sufixo));
+                String somas = urls.stream().filter(u -> u.endsWith("/SHA256SUMS.txt")).findFirst()
+                        .orElseThrow(() -> new IOException("a versão publicada não tem SHA256SUMS.txt"));
+                String nome = url.substring(url.lastIndexOf('/') + 1);
+                if (!nome.matches("[A-Za-z0-9._-]+")) throw new IOException("nome de arquivo inesperado: " + nome);
+                Path pasta = Files.createTempDirectory("aprendiz-");
+                Path arquivo = pasta.resolve(nome);
+                mensagem = "Baixando " + nome + "...";
+                baixar(url, arquivo);
+                Path listaSomas = pasta.resolve("SHA256SUMS.txt");
+                baixar(somas, listaSomas);
+                String esperado = Files.readAllLines(listaSomas).stream().map(String::trim)
+                        .filter(l -> l.endsWith(" " + nome) || l.endsWith("*" + nome)).map(l -> l.split("\\s+")[0])
+                        .findFirst().orElseThrow(() -> new IOException(nome + " não está no SHA256SUMS.txt"));
+                String obtido = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(arquivo)));
+                if (!obtido.equalsIgnoreCase(esperado)) throw new IOException("o arquivo baixado não confere com o SHA-256 publicado");
+                estado = "instalando";
+                List<String> cmd;
+                if (windows()) {
+                    mensagem = "Abrindo o instalador do Aprendiz. Confirme a permissão de administrador e siga as telas.";
+                    cmd = List.of("msiexec", "/i", arquivo.toString());
+                } else if (Files.isExecutable(Paths.get("/usr/bin/pkexec"))) {
+                    mensagem = "Instalando o Aprendiz. O sistema vai pedir a sua senha.";
+                    cmd = nome.endsWith(".deb") ? List.of("pkexec", "apt-get", "install", "-y", arquivo.toString())
+                            : List.of("pkexec", "dnf", "install", "-y", arquivo.toString());
+                } else {
+                    mensagem = "Abri o arquivo no instalador do sistema: conclua a instalação por lá.";
+                    new ProcessBuilder("xdg-open", arquivo.toString()).start();
+                    estado = "pronto";
+                    return;
+                }
+                Process p = new ProcessBuilder(cmd).redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.to(dirLogs.resolve("instalar-aprendiz.log").toFile())).start();
+                int codigo = p.waitFor();
+                if (codigo == 0) {
+                    estado = "pronto";
+                    mensagem = "O Aprendiz foi instalado. Clique em Perguntar ao Aprendiz.";
+                } else if (codigo == 1602 || codigo == 126) {   // msiexec: cancelado; pkexec: senha recusada
+                    estado = "falhou";
+                    mensagem = "A instalação foi cancelada.";
+                } else {
+                    throw new IOException("o instalador terminou com o código " + codigo
+                            + " (detalhes em " + dirLogs.resolve("instalar-aprendiz.log") + ")");
+                }
+                log("Instalação do Aprendiz: " + mensagem);
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                estado = "falhou";
+                mensagem = "Não consegui instalar o Aprendiz: " + descrever(e)
+                        + ". Você pode baixá-lo na página de versões dele.";
+                log(mensagem);
+            }
+        }
+    }
+
     static final class Ponte {
         static final String ID = "calculadora-rtc";
         static final int MAX_CORPO = 64 * 1024;
@@ -1597,7 +1695,17 @@ public class CalculadoraRTC {
             List<Path> pastas = new ArrayList<>(pastasFerramentas());
             Collections.reverse(pastas);
             for (Path p : pastas) onde.append(onde.length() == 0 ? "" : ", ").append('"').append(escJson(p.resolve("aprendiz.json").toString())).append('"');
-            responderJson(ex, 200, "{\"disponivel\": " + (comandoDoAprendiz() != null) + ", \"procurei\": [" + onde + "]}");
+            responderJson(ex, 200, "{\"disponivel\": " + (comandoDoAprendiz() != null) + ", \"procurei\": [" + onde + "]"
+                    + ", \"instalacao\": {\"estado\": \"" + InstalarAprendiz.estado + "\", \"mensagem\": \""
+                    + escJson(InstalarAprendiz.mensagem) + "\"}, \"pode_instalar\": " + InstalarAprendiz.suportado() + "}");
+        }
+
+        /** Começa a instalar o Aprendiz (baixa o instalador oficial e o abre). A tela acompanha por /assistente. */
+        static void instalarAssistente(HttpExchange ex) throws IOException {
+            if (!daPropriaMaquina(ex)) return;
+            if (!"POST".equals(ex.getRequestMethod())) { responderJson(ex, 405, "{\"erro\":\"use POST\"}"); return; }
+            InstalarAprendiz.iniciar();
+            responderJson(ex, 202, "{\"estado\": \"" + InstalarAprendiz.estado + "\"}");
         }
 
         /** Abre o Aprendiz em modo ferramenta, como painel desta calculadora. */

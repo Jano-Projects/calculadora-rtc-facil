@@ -281,15 +281,78 @@ const Ponte = (() => {
 
   const PAGINA_DO_APRENDIZ = "https://github.com/Jano-Projects/aprendiz-dev/releases/latest";
 
-  /** Sem o Aprendiz: explica o que é, onde procurou e oferece a página para baixar. */
-  function explicarQueFalta(procurei) {
-    const msg = "O Aprendiz não foi encontrado neste computador.\n\n"
-      + "Ele é o assistente do Projeto Jano que executa os seus pedidos aqui na calculadora (compara datas, procura NCM) "
-      + "e tira dúvidas sobre a reforma, conversando em português e sem internet.\n\n"
-      + "Procurei o aviso de instalação em:\n" + (procurei || []).join("\n")
-      + "\n\nSe ele já está instalado, abra-o uma vez pelo menu do sistema e tente de novo.\n\n"
-      + "Abrir a página para baixar o Aprendiz?";
-    if (window.confirm(msg)) window.open(PAGINA_DO_APRENDIZ, "_blank", "noopener");
+  /** Sem o Aprendiz: explica o que é e oferece instalar (a calculadora baixa o instalador oficial e o abre)
+   *  ou a página para baixar. Na primeira abertura sem o Aprendiz, a mesma janela aparece uma vez sozinha. */
+  function oferecerAprendiz(estado, primeiraVez) {
+    const dlg = document.createElement("dialog");
+    dlg.className = "dlg dlg-estreito";
+    dlg.innerHTML = `<form method="dialog" class="dlg-topo"><strong>O Aprendiz não está instalado</strong>
+        <button class="btn btn-sec" value="fechar">Fechar</button></form>
+      <div class="dlg-corpo">
+        <p>O <strong>Aprendiz</strong> é o assistente do Projeto Jano: executa os seus pedidos aqui na calculadora
+        (<em>compara o café entre hoje e 01/03/2027</em>, <em>adiciona o chocolate na nota</em>) e tira dúvidas sobre
+        a reforma, em português e sem internet. É gratuito e roda só neste computador.</p>
+        <p class="aprendiz-situacao" role="status"></p>
+        <p class="aprendiz-botoes" style="display:flex;gap:8px;flex-wrap:wrap"></p>
+        <details><summary>Já instalei e ele não aparece</summary><p>Abra o Aprendiz uma vez pelo menu do sistema e
+        tente de novo. Procurei o aviso de instalação dele em:</p><pre></pre></details>
+      </div>`;
+    dlg.querySelector("pre").textContent = (estado.procurei || []).join("\n");
+    const situacao = dlg.querySelector(".aprendiz-situacao");
+    const botoes = dlg.querySelector(".aprendiz-botoes");
+    const botao = (texto, classe, acao) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn " + classe; b.textContent = texto;
+      b.addEventListener("click", acao);
+      botoes.append(b);
+      return b;
+    };
+    if (estado.pode_instalar) {
+      const instalar = botao("Instalar o Aprendiz", "", async () => {
+        instalar.disabled = true;
+        try { await fetch("/painel/ponte/instalar-assistente", { method: "POST" }); } catch { /* o acompanhamento avisa */ }
+        acompanhar();
+      });
+    }
+    botao("Baixar pela página", "btn-sec", () => window.open(PAGINA_DO_APRENDIZ, "_blank", "noopener"));
+    if (primeiraVez) {
+      botao("Não perguntar de novo", "btn-sec", () => {
+        try { localStorage.setItem("aprendiz-nao-oferecer", "1"); } catch { /* sem armazenamento: só fecha */ }
+        dlg.close();
+      });
+    }
+    async function acompanhar() {
+      for (;;) {
+        let e = {};
+        try { e = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json(); } catch { /* tenta de novo */ }
+        const inst = e.instalacao || {};
+        situacao.textContent = inst.mensagem || "Instalando...";
+        if (e.disponivel || inst.estado === "pronto") {
+          situacao.textContent = e.disponivel ? "Pronto: o Aprendiz está instalado. Clique em Perguntar ao Aprendiz."
+            : inst.mensagem;
+          return;
+        }
+        if (inst.estado === "falhou") {
+          botoes.querySelectorAll("button")[0].disabled = false;
+          return;
+        }
+        await new Promise((ok) => setTimeout(ok, 2000));
+      }
+    }
+    dlg.addEventListener("close", () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
+  /** Na primeira abertura sem o Aprendiz, oferece instalar uma vez (depois, só pelo botão). */
+  async function oferecerNaPrimeiraVez() {
+    try {
+      if (localStorage.getItem("aprendiz-nao-oferecer") || localStorage.getItem("aprendiz-oferecido")) return;
+      const estado = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json();
+      if (estado.disponivel !== false) return;
+      localStorage.setItem("aprendiz-oferecido", "1");
+      oferecerAprendiz(estado, true);
+    } catch { /* sem painel ou sem armazenamento: o botão continua oferecendo */ }
   }
 
   /** Botão "Perguntar ao Aprendiz" no topo, sempre visível (sem o Aprendiz, ele explica como obter). */
@@ -302,7 +365,7 @@ const Ponte = (() => {
     b.addEventListener("click", async () => {
       let estado = {};
       try { estado = await (await fetch("/painel/ponte/assistente", { cache: "no-store" })).json(); } catch { /* segue: o abrir avisa */ }
-      if (estado.disponivel === false) { explicarQueFalta(estado.procurei); return; }
+      if (estado.disponivel === false) { oferecerAprendiz(estado, false); return; }
       b.disabled = true;
       b.textContent = "Abrindo o Aprendiz...";
       try {
@@ -320,7 +383,7 @@ const Ponte = (() => {
     $("#btn-zerar").before(b);
   }
 
-  return { iniciar() { mostrarBotao(); escutar(); }, notaGuardada: null, resolverItem, executar };
+  return { iniciar() { mostrarBotao(); escutar(); setTimeout(oferecerNaPrimeiraVez, 4000); }, notaGuardada: null, resolverItem, executar };
 })();
 
 Ponte.iniciar();
