@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.9.1 — 2026-12-03
+
+- **Ponte Jano:** as ações da calculadora declaram as palavras que as identificam (imposto, tributo, CBS, IBS… na comparação; NCM ou código na consulta). Com o Aprendiz 2.10.2 ou mais novo, uma dúvida parecida com um comando, como *qual a diferença entre CST e cClassTrib?*, deixa de ser executada como comparação e vai para a base de conhecimento (o addon *Calculadora RTC Fácil · dúvidas e uso* da loja responde).
+
 ## 1.9.0 — 2026-12-03
 
 A calculadora passa a trabalhar com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) (2.8.1 ou mais novo), pela Ponte Jano. Com os dois instalados, o botão **Perguntar ao Aprendiz** abre o assistente ao lado, e ele executa os pedidos aqui, na tela. Tudo no computador, sem internet.

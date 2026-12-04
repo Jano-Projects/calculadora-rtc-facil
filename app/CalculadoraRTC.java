@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.9.0";
+    static final String VERSAO_PAINEL = "1.9.1";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1334,6 +1334,7 @@ public class CalculadoraRTC {
                             "quanto muda o tributo entre 01/01/2026 e 01/01/2027",
                             "diferença de imposto do item hoje e em 01/07/2027"
                           ],
+                          "palavras": ["imposto", "impostos", "tributo", "tributos", "tributação", "cbs", "ibs", "compara", "comparar", "carga"],
                           "confirmar": false
                         },
                         {
@@ -1343,6 +1344,7 @@ public class CalculadoraRTC {
                             "termo": {"tipo": "texto", "obrigatorio": true, "descricao": "Nome do produto"}
                           },
                           "exemplos": ["qual o ncm do produto", "procura o código ncm", "consulta o ncm", "qual é o ncm"],
+                          "palavras": ["ncm", "código", "codigo"],
                           "confirmar": false
                         }
                       ]
