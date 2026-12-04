@@ -23,6 +23,8 @@ excecoes = [[i, ncm, d10(ini), d10(fim)] for i, ncm, ini, fim in con.execute(
 usados = {r[5] for r in regras if r[5] is not None}
 anexos = {str(i): [n, it, t] for i, n, it, t in con.execute(
     "select ANXO_ID, ANXO_NUMERO, ANXO_NUMERO_ITEM, ANXO_TEXTO_ITEM from ANEXO") if i in usados}
+grupos = {c: d for c, d in con.execute(
+    "select NCM_CD, NCM_DESCRICAO from NCM where length(NCM_CD) between 4 and 7 order by NCM_CD, NCM_INICIO_VIGENCIA")}
 with open(saida, "w", encoding="utf-8") as f:
-    json.dump({"regras": regras, "excecoes": excecoes, "anexos": anexos}, f, ensure_ascii=False, separators=(",", ":"))
+    json.dump({"regras": regras, "excecoes": excecoes, "anexos": anexos, "grupos": grupos}, f, ensure_ascii=False, separators=(",", ":"))
 print(f"{len(regras)} regras, {len(excecoes)} exceções, {len(anexos)} itens de anexo -> {saida}")

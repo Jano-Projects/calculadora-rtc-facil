@@ -12,7 +12,7 @@ const Ponte = (() => {
   const MAX_OPCOES = 8;
   const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const fmtNcm = (n) => (n.length === 8 ? `${n.slice(0, 4)}.${n.slice(4, 6)}.${n.slice(6)}` : n);
-  const limpo = (d) => semTags(d).replace(/^[-\s]+/, "").trim();
+  const limpo = (d) => semTags(d).replace(/^[-\s]+/, "").replace(/[:;.]\s*$/, "").trim();
 
   const ok = (mensagem, resultado = {}) => [200, { ok: true, mensagem, resultado }];
   const falha = (status, codigo, mensagem, extra = {}) => [status, { ok: false, erro: { codigo, mensagem, ...extra } }];
@@ -23,10 +23,15 @@ const Ponte = (() => {
     const lista = await listaNcm(data);
     const porCodigo = new Map(lista.map((n) => [String(n.ncm).replace(/\D/g, ""), limpo(n.descricao)]));
     return [...porCodigo].filter(([c]) => c.length === 8).map(([codigo, desc]) => {
-      const pais = [codigo.slice(0, 4), codigo.slice(0, 6)].map((p) => porCodigo.get(p)).filter(Boolean);
-      const completa = [...pais, desc].join(" — ");
+      // A lista do motor só tem os códigos de 8 dígitos; as posições e subposições vêm da relação do gerenciador.
+      const grupo = (n) => relacao?.grupos?.[codigo.slice(0, n)] && limpo(relacao.grupos[codigo.slice(0, n)]);
+      const niveis = [5, 6, 7].map(grupo).filter(Boolean);
+      const pais = [grupo(4), ...niveis].filter(Boolean);
       const curta = desc.length < 25 && pais.length ? `${pais[pais.length - 1]} — ${desc}` : desc;
-      return { codigo, desc: curta, busca: semAcento(completa) };
+      // "propria": só o item e as subposições, sem a posição (4 dígitos, que lista tudo o que cabe nela) e sem
+      // "não X" ("café não torrado" não deve responder a "café torrado").
+      const propria = semAcento([...niveis, desc].join(" — ")).replace(/\bnao [a-z]+/g, " ");
+      return { codigo, desc: curta, busca: semAcento([...pais, desc].join(" — ")), propria };
     });
   }
 
@@ -40,7 +45,9 @@ const Ponte = (() => {
       return achado ? { ncm: achado } : { erro: falha(400, "parametro_invalido", `O NCM ${fmtNcm(digitos)} não existe ou não está vigente em ${fmtData(data)}.`, { campo: "item" }) };
     }
     const palavras = semAcento(texto).split(/[^a-z0-9]+/).filter((p) => p.length > 1);
-    const achados = ncms.filter((n) => palavras.every((p) => n.busca.includes(p)));
+    const temTodas = (txt) => palavras.every((p) => txt.includes(p));
+    const proprios = ncms.filter((n) => temTodas(n.propria));
+    const achados = proprios.length ? proprios : ncms.filter((n) => temTodas(n.busca));
     if (!achados.length) {
       return { erro: falha(400, "parametro_invalido", `Não achei NCM para "${texto}". Tente outro nome ou informe o código.`, { campo: "item" }) };
     }
@@ -116,7 +123,7 @@ const Ponte = (() => {
     const mun = $("#op-mun")?.selectedOptions[0]?.textContent || "";
     const data = $("#op-data")?.value || "";
     if (!itens.length) return ok("A nota da tela está vazia. Adicione itens na aba Calcular nota, ou peça uma comparação: *qual a diferença de imposto do café entre hoje e 01/03/2027*.", { itens: 0 });
-    const valor = (v) => { const n = Number(String(v).replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) && String(v).trim() !== "" ? brl(n) : (v || "sem valor"); };
+    const valor = (v) => { const n = num(v); return n === null ? "sem valor" : brl(n); };
     const linhas = itens.slice(0, 15).map((i, n) => `- ${String(n + 1).padStart(2, "0")} ${i.descricao || "(sem descrição)"}`
       + ` (${i.tipo === "nbs" ? "NBS" : "NCM"} ${i.codigo || "?"}${i.cClassTrib ? ", classificação " + i.cClassTrib : ""}): ${valor(i.valor)}`);
     let texto = `Nota de ${data ? fmtData(data) : "data não informada"}${mun ? ` em ${mun}/${uf}` : ""}, com ${itens.length} ${itens.length === 1 ? "item" : "itens"}:\n`
@@ -135,7 +142,69 @@ const Ponte = (() => {
     return ok(texto, { itens: itens.length, calculado: !!(c && c.resultado) });
   }
 
-  const ACOES = { comparar_tributacao: compararTributacao, consultar_ncm: consultarNcm, resumir_nota: resumirNota };
+  /** Item da nota a partir do NCM achado, com a classificação sugerida para a data. */
+  function itemDoNcm(ncm, data, valor) {
+    const sugeridas = classificacoesDoNcm(ncm.codigo, data);
+    return { item: novoItem({ descricao: ncm.desc.slice(0, 80), tipo: "ncm", codigo: ncm.codigo,
+      cClassTrib: sugeridas.length ? sugeridas[0].codigo : "000001", valor, quantidade: 1 }), sugeridas };
+  }
+
+  const numeroDe = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : null; };
+
+  /** Calcula a nota como está na tela (aba Calcular nota) e devolve o resumo. */
+  async function calcularNotaDaTela() {
+    if (!estado.itens.length) return falha(400, "falha_execucao", "A nota está vazia. Peça antes: adiciona o café na nota com valor 25,90.");
+    trocarAba("calcular");
+    estado.ultimoCalculo = null;
+    await calcular();
+    const st = $("#calc-status");
+    if (!estado.ultimoCalculo || !estado.ultimoCalculo.resultado) {
+      return falha(400, "falha_execucao", (st && st.textContent) || "O cálculo não terminou.");
+    }
+    destacar("#calc-status");
+    return resumirNota();
+  }
+
+  /** Calcula um produto numa data: troca a nota pelo item (guardando a anterior) e calcula. */
+  async function calcularItem(p) {
+    if (!p.item) return falha(400, "parametro_ausente", "Falta o produto.", { campo: "item" });
+    if (!DATA.test(String(p.data || ""))) return falha(400, "parametro_invalido", "Data inválida.", { campo: "data" });
+    const { ncm, erro } = await resolverItem(p.item, p.data);
+    if (erro) return erro;
+    if (estado.itens.length) Ponte.notaGuardada = estado.itens.map((i) => ({ ...i }));
+    estado.itens = [itemDoNcm(ncm, p.data, 100).item];
+    renderizarItens();
+    $("#op-data").value = p.data;
+    await aoMudarData();   // carrega as classificações e as alíquotas de referência da nova data antes de calcular
+    const r = await calcularNotaDaTela();
+    if (r[0] === 200 && Ponte.notaGuardada) {
+      oferecerRestaurar("#calc-status");
+      r[1].mensagem += "\nA nota que estava na tela foi guardada: o botão **Restaurar a nota anterior**, ao lado do resultado, a devolve.";
+    }
+    return r;
+  }
+
+  /** Acrescenta um produto à nota da tela (não apaga os outros itens). */
+  async function adicionarItem(p) {
+    if (!p.item) return falha(400, "parametro_ausente", "Falta o produto.", { campo: "item" });
+    const data = dataOp();
+    const { ncm, erro } = await resolverItem(p.item, data);
+    if (erro) return erro;
+    const valor = numeroDe(p.valor) ?? 100;
+    const { item, sugeridas } = itemDoNcm(ncm, data, valor);
+    estado.itens.push(item);
+    renderizarItens();
+    salvar();
+    trocarAba("calcular");
+    destacar("#lista-itens");
+    return ok(`Adicionei **${ncm.desc}** (NCM ${fmtNcm(ncm.codigo)}, classificação ${item.cClassTrib}) com valor ${brl(valor)}`
+      + `${numeroDe(p.valor) ? "" : " (valor padrão: diga o valor na frase, como *com valor 25,90*)"}. A nota tem agora ${estado.itens.length} ${estado.itens.length === 1 ? "item" : "itens"}.`
+      + (sugeridas.length > 1 ? ` Há ${sugeridas.length - 1} outra(s) classificação(ões) possível(is): confira na nota.` : "")
+      + "\nPara calcular, peça: calcula a nota.", { itens: estado.itens.length, ncm: ncm.codigo });
+  }
+
+  const ACOES = { comparar_tributacao: compararTributacao, consultar_ncm: consultarNcm, resumir_nota: resumirNota,
+    calcular_item: calcularItem, adicionar_item: adicionarItem, calcular_nota: calcularNotaDaTela };
 
   async function executar(textoPedido) {
     let pedido;
@@ -160,9 +229,10 @@ const Ponte = (() => {
     el.classList.add("ponte-destaque");
   }
 
-  function oferecerRestaurar() {
+  function oferecerRestaurar(onde = "#cmp-status") {
     if (!Ponte.notaGuardada) return;
-    const st = $("#cmp-status");
+    const st = $(onde);
+    $("#ponte-restaurar")?.remove();
     const n = Ponte.notaGuardada.length;
     st.insertAdjacentHTML("beforeend", ` <button type="button" class="chip" id="ponte-restaurar">Restaurar a nota anterior (${n} ${n === 1 ? "item" : "itens"})</button>`);
     $("#ponte-restaurar").addEventListener("click", () => {

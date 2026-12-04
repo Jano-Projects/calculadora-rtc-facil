@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.11.0 — 2026-12-04
+
+- **O Aprendiz edita e calcula a nota da tela**:
+  - *adiciona o chocolate na nota com valor 12,50* (ou *inclui o 0901.21.00 na nota*) acrescenta o item, com a classificação sugerida para o NCM, sem apagar os outros;
+  - *calcula a nota* calcula a nota como está na tela;
+  - *calcula o café em 01/07/2027* calcula um item na data, já com as alíquotas de referência de CBS e IBS. A nota que estava na tela fica guardada e volta pelo botão **Restaurar a nota anterior**.
+- A busca do NCM pelo nome considera as posições e subposições da nomenclatura: *café torrado* acha os NCMs de café torrado (0901.21.00 e 0901.22.00), e não só o que tem as duas palavras na própria descrição (a chicória). As descrições vêm do banco oficial, junto com a relação NCM × classificação.
+- *resume a nota* mostra o valor de cada item corretamente (R$ 25,90 aparecia como R$ 259,00).
+
 ## 1.10.0 — 2026-12-04
 
 - **O Aprendiz responde sobre a nota da tela**: *resume a nota* mostra os itens (descrição, NCM, classificação e valor), o local, a data e o resultado do último cálculo, avisando quando há item com erro fora do total. Só lê: não muda nada na nota.

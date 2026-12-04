@@ -392,7 +392,8 @@ const classificacao = (codigo) => classificacoes.find((c) => c.codigo === codigo
 
 /* ---------------------------------------------------------------- relação NCM × classificação (base oficial)
  * Gerada pelo gerenciador a partir do banco da versão instalada (tabela NCM_APLICAVEL + anexos da LC 214).
- * regras: [id, prefixoNcm, cClassTrib, inicio, fim, idAnexo]; excecoes: [idRegra, prefixoNcm, inicio, fim] */
+ * regras: [id, prefixoNcm, cClassTrib, inicio, fim, idAnexo]; excecoes: [idRegra, prefixoNcm, inicio, fim];
+ * grupos: {códigoDe4a7Dígitos: descrição} das posições e subposições (a Ponte acha o NCM pelo nome com elas) */
 let relacao = null;
 /** Lê a relação NCM × classificação que o gerenciador extraiu do banco oficial. Sem ela, a tela funciona sem sugestões. */
 async function carregarRelacao() {
@@ -405,7 +406,7 @@ async function carregarRelacao() {
       if (!excecoes.has(id)) excecoes.set(id, []);
       excecoes.get(id).push({ ncm, ini, fim });
     }
-    relacao = { regras: d.regras || [], excecoes, anexos: d.anexos || {},
+    relacao = { regras: d.regras || [], excecoes, anexos: d.anexos || {}, grupos: d.grupos || {},
       comLista: new Set((d.regras || []).map((r) => r[2])) };
   } catch { relacao = null; }
 }

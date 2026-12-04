@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.10.0";
+    static final String VERSAO_PAINEL = "1.11.0";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -710,6 +710,22 @@ public class CalculadoraRTC {
                 primeiro = false;
             }
         }
+        // Descrições das posições e subposições (4 a 7 dígitos): a lista de NCM vigentes do motor só traz os códigos de
+        // 8 dígitos, cuja descrição sozinha muitas vezes não diz o produto ("-- Não descafeinado"). A Ponte usa estas
+        // descrições para achar o NCM pelo nome ("café torrado").
+        sb.append("},\"grupos\":{");
+        Map<String, String> grupos = new LinkedHashMap<>();
+        try (var st = c.createStatement(); var rs = st.executeQuery(
+                "select NCM_CD, NCM_DESCRICAO from NCM where length(NCM_CD) between 4 and 7 order by NCM_CD, NCM_INICIO_VIGENCIA")) {
+            while (rs.next()) grupos.put(rs.getString(1), rs.getString(2)); // a vigência mais recente fica por último
+        } catch (java.sql.SQLException e) {
+            log("Aviso: descrições das posições do NCM indisponíveis (" + e.getMessage() + ").");
+        }
+        boolean primeiroGrupo = true;
+        for (var g : grupos.entrySet()) {
+            sb.append(primeiroGrupo ? "" : ",").append(q(g.getKey())).append(':').append(q(g.getValue()));
+            primeiroGrupo = false;
+        }
         return sb.append("}}").toString();
     }
 
@@ -1335,6 +1351,36 @@ public class CalculadoraRTC {
                             "diferença de imposto do item hoje e em 01/07/2027"
                           ],
                           "palavras": ["imposto", "impostos", "tributo", "tributos", "tributação", "cbs", "ibs", "compara", "comparar", "carga"],
+                          "confirmar": false
+                        },
+                        {
+                          "nome": "calcular_item",
+                          "descricao": "Calcula os tributos de um produto numa data (troca a nota pelo produto, guardando a anterior).",
+                          "parametros": {
+                            "item": {"tipo": "texto", "obrigatorio": true, "descricao": "Produto (nome ou NCM)"},
+                            "data": {"tipo": "data", "obrigatorio": true, "descricao": "Data da operação"}
+                          },
+                          "exemplos": ["calcula o produto em 01/07/2027", "faz o cálculo do item na data 01/01/2027", "calcula os tributos do item em 01/03/2027"],
+                          "palavras": ["calcula", "calcular", "calcule"],
+                          "confirmar": false
+                        },
+                        {
+                          "nome": "adicionar_item",
+                          "descricao": "Acrescenta um produto à nota da tela, sem apagar os outros itens.",
+                          "parametros": {
+                            "item": {"tipo": "texto", "obrigatorio": true, "descricao": "Produto (nome ou NCM)"},
+                            "valor": {"tipo": "decimal", "obrigatorio": false, "descricao": "Valor do item em reais"}
+                          },
+                          "exemplos": ["adiciona o produto na nota", "inclui o item na nota com valor 50", "coloca o produto na nota"],
+                          "palavras": ["adiciona", "adicionar", "inclui", "incluir", "acrescenta", "coloca"],
+                          "confirmar": false
+                        },
+                        {
+                          "nome": "calcular_nota",
+                          "descricao": "Calcula a nota como está na tela e mostra o resumo.",
+                          "parametros": {},
+                          "exemplos": ["calcula a nota", "calcular a nota agora", "faz o cálculo da nota"],
+                          "palavras": ["calcula", "calcular", "calcule"],
                           "confirmar": false
                         },
                         {
