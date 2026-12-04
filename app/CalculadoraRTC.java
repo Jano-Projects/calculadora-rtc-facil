@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.12.1";
+    static final String VERSAO_PAINEL = "1.12.2";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1287,12 +1287,6 @@ public class CalculadoraRTC {
 
     // ================================================================== Ponte Jano (Aprendiz)
     /**
-     * Ponte Jano: o Aprendiz pede uma ação, a TELA executa (preenche os campos e mostra o resultado) e devolve
-     * a resposta. Contrato: docs/referencia/ponte.md do Aprendiz (resumo em docs/como-funciona.md).
-     * Este lado só faz o meio de campo: canal em 127.0.0.1 com token, fila para a tela (web/ponte.js) e espera
-     * pela resposta. Não interpreta o pedido: quem valida e executa é a tela.
-     */
-    /**
      * Instala o Aprendiz a pedido da pessoa (botão da tela): pega a última versão publicada no GitHub, baixa o
      * instalador do sistema (.msi no Windows, .deb no Debian/Ubuntu, .rpm no Fedora), confere o SHA-256 com o
      * SHA256SUMS.txt da mesma versão e abre o instalador oficial. No Windows, o próprio Windows Installer pede o
@@ -1389,6 +1383,12 @@ public class CalculadoraRTC {
         }
     }
 
+    /**
+     * Ponte Jano: o Aprendiz pede uma ação, a TELA executa (preenche os campos e mostra o resultado) e devolve
+     * a resposta. Contrato: docs/referencia/ponte.md do Aprendiz (resumo em docs/como-funciona.md).
+     * Este lado só faz o meio de campo: canal em 127.0.0.1 com token, fila para a tela (web/ponte.js) e espera
+     * pela resposta. Não interpreta o pedido: quem valida e executa é a tela.
+     */
     static final class Ponte {
         static final String ID = "calculadora-rtc";
         static final int MAX_CORPO = 64 * 1024;

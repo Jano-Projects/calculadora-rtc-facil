@@ -29,6 +29,8 @@ def status(pg, sel):
 with sync_playwright() as p:
     nav = p.chromium.launch()
     pg = nav.new_page(viewport={"width": 1300, "height": 900})
+    # Sem a oferta de instalar o Aprendiz na primeira abertura (1.12): a janela cobriria a tela do teste.
+    pg.add_init_script("try { localStorage.setItem('aprendiz-nao-oferecer', '1') } catch (e) {}")
     erros_js = []
     pg.on("pageerror", lambda e: erros_js.append(str(e)))
     pg.on("dialog", lambda d: d.accept())
