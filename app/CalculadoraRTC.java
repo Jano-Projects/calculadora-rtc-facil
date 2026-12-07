@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.13.0";
+    static final String VERSAO_PAINEL = "1.13.1";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1295,8 +1295,9 @@ public class CalculadoraRTC {
      */
     static final class InstalarAprendiz {
         // CALC_RTC_RELEASE_APRENDIZ: outro endereço, só para testar a instalação sem o GitHub (desenvolvimento)
-        static final String RELEASE = env("CALC_RTC_RELEASE_APRENDIZ",
-                "https://api.github.com/repos/Jano-Projects/aprendiz-dev/releases/latest");
+        static final String RELEASE_OFICIAL = "https://api.github.com/repos/Jano-Projects/aprendiz-dev/releases/latest";
+        static final String RELEASE = env("CALC_RTC_RELEASE_APRENDIZ", RELEASE_OFICIAL);
+        static final String ORIGEM = "https://github.com/Jano-Projects/aprendiz-dev/releases/download/";
         static volatile String estado = "parado";      // parado, baixando, instalando, pronto, falhou
         static volatile String mensagem = "";
 
@@ -1334,7 +1335,12 @@ public class CalculadoraRTC {
                 String nome = url.substring(url.lastIndexOf('/') + 1);
                 if (!nome.matches("[A-Za-z0-9._-]+")) throw new IOException("nome de arquivo inesperado: " + nome);
                 Path pasta = Files.createTempDirectory("aprendiz-");
-                Path arquivo = pasta.resolve(nome);
+                // Só baixa da página de versões do próprio Aprendiz (o endereço vem da resposta do GitHub).
+                if (RELEASE.equals(RELEASE_OFICIAL) && !(url.startsWith(ORIGEM) && somas.startsWith(ORIGEM)))
+                    throw new IOException("endereço de download fora da página de versões do Aprendiz");
+                // O nome do arquivo local é fixo, escolhido aqui (não vem do que foi baixado): ele entra no
+                // comando que abre o instalador.
+                Path arquivo = pasta.resolve(windows() ? "aprendiz.msi" : sufixo.endsWith(".deb") ? "aprendiz.deb" : "aprendiz.rpm");
                 mensagem = "Baixando " + nome + "...";
                 baixar(url, arquivo);
                 Path listaSomas = pasta.resolve("SHA256SUMS.txt");
@@ -1351,7 +1357,7 @@ public class CalculadoraRTC {
                     cmd = List.of("msiexec", "/i", arquivo.toString());
                 } else if (Files.isExecutable(Paths.get("/usr/bin/pkexec"))) {
                     mensagem = "Instalando o Aprendiz. O sistema vai pedir a sua senha.";
-                    cmd = nome.endsWith(".deb") ? List.of("pkexec", "apt-get", "install", "-y", arquivo.toString())
+                    cmd = sufixo.endsWith(".deb") ? List.of("pkexec", "apt-get", "install", "-y", arquivo.toString())
                             : List.of("pkexec", "dnf", "install", "-y", arquivo.toString());
                 } else {
                     mensagem = "Abri o arquivo no instalador do sistema: conclua a instalação por lá.";

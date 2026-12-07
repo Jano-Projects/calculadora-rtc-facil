@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.13.1 — 2026-12-07
+
+- **Instalar o Aprendiz, mais seguro** (o mesmo ajuste feito no JasperLivre após alertas do CodeQL): o instalador baixado é gravado com um nome fixo, escolhido pela calculadora, e não com o nome que vem da resposta do GitHub; é esse nome que entra no comando que abre o instalador. E o download só é aceito da página de versões do próprio Aprendiz. O SHA-256 continua conferido antes.
+
 ## 1.13.0 — 2026-12-04
 
 - **Feedback das ações demoradas**: enquanto calcula a nota, compara as duas datas, calcula os cenários antes/depois, confere uma NF-e ou instala o Aprendiz, a linha de status mostra um círculo girando ao lado do texto (*Calculando…*, *Conferindo…*) até terminar. O botão da ação continua desabilitado nesse tempo.
