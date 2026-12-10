@@ -25,6 +25,7 @@ jobs:
           shellcheck -s sh empacotar/linux/*.sh empacotar/linux/calculadora-rtc
       - name: JavaScript válido
         run: |
+          node --check web/parametros.js
           node --check web/app.js
           node --check web/exemplos.js
           node --check web/nfe.js
@@ -32,6 +33,8 @@ jobs:
           node --check web/ponte.js
       - name: Python válido
         run: python3 -m py_compile dev/*.py empacotar/icone/*.py
+      - name: Parâmetros legais coerentes (vencimentos só avisam; o teste diário cobra)
+        run: python3 dev/conferir_parametros.py
       - name: Pacote .deb monta e tem o lançador, a tela e o ícone
         run: |
           sh empacotar/linux/montar-deb.sh

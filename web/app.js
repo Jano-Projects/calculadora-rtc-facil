@@ -258,7 +258,7 @@ function textoFase(data) {
   const ano = anoDe(data);
   if (ano < 2026) return ["Antes de 2026 a CBS e o IBS ainda não existem.", ""];
   if (ano === 2026) return ["2026 é o ano de teste: CBS de 0,9% e IBS de 0,1%, compensados com PIS/Cofins. As alíquotas vêm da base oficial.", ""];
-  if (ano < 2029) return [`${ano}: a CBS substitui o PIS e a Cofins, e começa o Imposto Seletivo${data < INICIO_IS ? " (só em 2 de fevereiro de 2027)" : ""}. O IBS ainda é simbólico (0,1%).`, "f2027"];
+  if (ano < 2029) return [`${ano}: a CBS substitui o PIS e a Cofins, e começa o Imposto Seletivo${data < INICIO_IS ? ` (só em ${inicioISExtenso()})` : ""}. O IBS ainda é simbólico (0,1%).`, "f2027"];
   if (ano < 2033) return [`${ano}: transição — o IBS sobe aos poucos enquanto ICMS e ISS diminuem.`, "f2027"];
   return [`${ano}: sistema novo completo. ICMS e ISS deixam de existir.`, "f2027"];
 }
@@ -320,16 +320,10 @@ async function aliquotasReferencia(data, uf, mun) {
   return ref;
 }
 
-/** Alíquota de referência da CBS de cada ano, fixada pelo Senado por resolução (LC 214/2025, arts. 347 a 349;
- *  o TCU calcula, o Senado fixa até 15 de dezembro do ano anterior). A base oficial ainda não traz esses
- *  valores (até a versão 1.7.3 ela só tem os de 2026), e a calculadora oficial exige as alíquotas de 2027 em
- *  diante: por isso eles ficam aqui. QUANDO O SENADO FIXAR UM ANO NOVO, ACRESCENTE UMA LINHA, com a fonte.
- *  Para um ano sem linha, a tela usa a do último ano fixado e avisa que é estimativa. */
-const CBS_REFERENCIA = {
-  2027: { valor: 10.5, fonte: "A referência foi fixada pelo Senado em 09/12/2026 (Projeto de Resolução 76/2026); o TCU tinha calculado 11,3%." },
-};
-// Em 2027 e 2028 a CBS cobrada é a referência menos 0,1 ponto, por causa do IBS de teste (LC 214, art. 347).
-const REDUCAO_CBS_2027_2028 = 0.1;
+/** Alíquota de referência da CBS de cada ano e a redução de 2027 e 2028: em web/parametros.js, com a fonte.
+ *  Para um ano sem referência fixada, a tela usa a do último ano fixado e avisa que é estimativa. */
+const CBS_REFERENCIA = PARAMETROS.cbsReferencia.anos;
+const REDUCAO_CBS_2027_2028 = PARAMETROS.reducaoCbs20272028.valor;
 /** Referência da CBS no ano: { valor, ano de onde veio, fixada (true) ou estimada a partir do último ano fixado }. */
 function referenciaCbs(ano) {
   const anos = Object.keys(CBS_REFERENCIA).map(Number).sort((a, b) => a - b);
@@ -343,7 +337,7 @@ const ESTIMATIVAS = (ano) => {
   const ref = referenciaCbs(ano).valor;
   return {
     cbs: ano <= 2028 ? Math.round((ref - REDUCAO_CBS_2027_2028) * 100) / 100 : ref,
-    ...(ano <= 2028 ? { ibsEstadual: 0.05, ibsMunicipal: 0.05 } : {}),
+    ...(ano <= 2028 ? { ibsEstadual: PARAMETROS.ibs20272028.estadual, ibsMunicipal: PARAMETROS.ibs20272028.municipal } : {}),
   };
 };
 const NOMES_ALIQ = { cbs: "CBS", ibsEstadual: "IBS estadual", ibsMunicipal: "IBS municipal" };
@@ -367,7 +361,7 @@ function notaAliquotas(ref, d) {
     const estimativa = ref.estimadas.includes("cbs") && !referenciaCbs(ano).fixada;
     partes.push(`<strong>${estimativa ? "Estimativa" : "Fora da base oficial"}:</strong> a base oficial não traz alíquota de referência de ${ano} para ${ref.estimadas.map((k) => NOMES_ALIQ[k]).join(", ")}.`
       + (ref.estimadas.includes("cbs") ? origemCbs(ano) : "")
-      + (ref.estimadas.some((k) => k !== "cbs") ? " IBS de 0,05% + 0,05%, fixado pela Emenda Constitucional 132 para 2027 e 2028." : ""));
+      + (ref.estimadas.some((k) => k !== "cbs") ? ` IBS de ${pct(PARAMETROS.ibs20272028.estadual)} + ${pct(PARAMETROS.ibs20272028.municipal)}, fixado pela Emenda Constitucional 132 para 2027 e 2028.` : ""));
   }
   if (ref.faltando.length) partes.push(`<strong>Informe ${ref.faltando.map((k) => NOMES_ALIQ[k]).join(" e ")}:</strong> ainda não há valor publicado para ${anoDe(d)}.`);
   if (!ref.estimadas.length && !ref.faltando.length) partes.push(`Preenchidas com as alíquotas de referência da base oficial para ${new Date(d + "T12:00").toLocaleDateString("pt-BR")}.`);
@@ -543,16 +537,19 @@ function atualizarRotulosItem(el, it) {
  * A MP 1.399/2026 (art. 19) fixou as alíquotas de 2027 e determinou que elas só produzem efeitos a partir de
  * 02/02/2027. Entre 01/01 e 01/02/2027 a calculadora oficial ainda exige o grupo do IS; esta tela o envia com
  * alíquota zero, que é o que a MP determina, e avisa. */
-const INICIO_IS = "2027-02-02";
+const INICIO_IS = PARAMETROS.impostoSeletivo.inicio;
+const SUGESTOES_IS = PARAMETROS.impostoSeletivo.sugestoes.map((x) => ({ ...x, re: new RegExp(x.ncm) }));
 
-/** Alíquotas de 2027 da MP 1.399/2026 para os casos em que o NCM leva a uma alíquota só, sem depender
- *  de teor alcoólico, porte do produtor, cilindrada ou eficiência do veículo. São sugestões: o campo continua
- *  editável e, se um dia a base oficial trouxer a alíquota, ela é usada no lugar desta. */
+/** Alíquota do IS sugerida para o NCM (web/parametros.js), nos casos em que a lei leva a uma alíquota só, sem
+ *  depender de teor alcoólico, porte do produtor, cilindrada ou eficiência do veículo. São sugestões: o campo
+ *  continua editável e, se a base oficial trouxer a alíquota, ela é usada no lugar desta. */
 function sugestaoIS2027(ncm) {
-  if (ncm === "22021000") return 2.6; // bebidas açucaradas (águas com açúcar, refrigerantes)
-  if (/^2203/.test(ncm)) return 4.2;  // cervejas de malte
-  return null;
+  return SUGESTOES_IS.find((x) => x.re.test(ncm))?.valor ?? null;
 }
+/** "bebidas açucaradas 2,6%, cerveja de malte 4,2%": os exemplos das sugestões, para os textos de ajuda. */
+const exemplosIS = () => SUGESTOES_IS.map((x) => `${x.produto} ${pct(x.valor, 1)}`).join(", ");
+/** "2 de fevereiro de 2027": o início do IS por extenso. */
+const inicioISExtenso = () => new Date(INICIO_IS + "T12:00").toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
 /** Data usada para saber se o produto paga Imposto Seletivo: o IS só existe a partir de 2027. */
 const dataReferenciaIS = (d) => (anoDe(d) >= ANO_ALIQ_OBRIGATORIA ? d : `${ANO_ALIQ_OBRIGATORIA}-01-01`);
@@ -596,8 +593,8 @@ async function atualizarDescricaoCodigo(el, it) {
     caixaIS.title = anoDe(d) < ANO_ALIQ_OBRIGATORIA
       ? "Não entra no cálculo desta data (o Imposto Seletivo começa em 2027), mas é usado na aba Comparar datas."
       : d < INICIO_IS
-        ? "Pela MP 1.399/2026, o Imposto Seletivo só é cobrado a partir de 2 de fevereiro de 2027: nesta data ele entra com alíquota zero."
-        : "Alíquota do Imposto Seletivo do produto. Para 2027, veja a MP 1.399/2026 (ex.: bebidas açucaradas 2,6%, cerveja de malte 4,2%).";
+        ? `Pela MP 1.399/2026, o Imposto Seletivo só é cobrado a partir de ${inicioISExtenso()}: nesta data ele entra com alíquota zero.`
+        : `Alíquota do Imposto Seletivo do produto. Para 2027, veja a MP 1.399/2026 (ex.: ${exemplosIS()}).`;
   }
 }
 
@@ -831,7 +828,7 @@ async function montarOperacao(data, opcoes = {}) {
             a = 0;
           }
           if (a === null) {
-            erros.push(`${rot}: este produto paga Imposto Seletivo a partir de 2027. Informe a alíquota no campo "Imposto Seletivo %" do item (para 2027, veja a MP 1.399/2026: bebidas açucaradas 2,6%, cerveja de malte 4,2%...).`);
+            erros.push(`${rot}: este produto paga Imposto Seletivo a partir de 2027. Informe a alíquota no campo "Imposto Seletivo %" do item (para 2027, veja a MP 1.399/2026: ${exemplosIS()}...).`);
           } else if (valor !== null) {
             const imposto = arred2(valor * a / 100);
             delete item.baseCalculo; // a calculadora soma base do IS + IS para chegar à base de CBS/IBS
@@ -1202,19 +1199,14 @@ function renderizarComparacao(a, b, ra, rb) {
  * Depois, nos dois casos: base CBS/IBS = A' (sem ICMS/ISS, com IS) · ICMS = i'·(A' [+ CBS + IBS]) / (1 − i'),
  *   i' = i × fator da transição · preço = A' + ICMS + CBS + IBS (CBS e IBS por fora)                               */
 
-// Alíquota geral (modal) do ICMS em 2026, sem fundo de pobreza. Fonte: buscadorncm.com.br/icms (conferido em 16/11/2026).
-const ICMS_MODAL_2026 = {
-  AC: 19, AL: 20.5, AM: 20, AP: 18, BA: 20.5, CE: 20, DF: 20, ES: 17, GO: 19, MA: 23, MG: 18, MS: 17, MT: 17, PA: 19,
-  PB: 20, PE: 20.5, PI: 22.5, PR: 19.5, RJ: 20, RN: 20, RO: 19.5, RR: 20, RS: 17, SC: 17, SE: 19, SP: 18, TO: 20,
-};
-const CLASSIF_PISCOFINS_ZERO = new Set(["200003", "200014"]); // cesta básica e hortifrúti: PIS/Cofins zero é comum (Lei 10.925/2004)
+// Alíquota geral (modal) do ICMS de cada UF, PIS/Cofins de hoje e monofásico: em web/parametros.js, com a fonte.
+const ICMS_MODAL_2026 = PARAMETROS.icmsModal.valores;
+const CLASSIF_PISCOFINS_ZERO = new Set(PARAMETROS.pisCofins.classificacoes_zero); // cesta básica e hortifrúti
+const REGRAS_MONOFASICO = PARAMETROS.monofasico.regras.map((x) => ({ ...x, re: new RegExp(x.ncm) }));
 
 /** PIS/Cofins monofásico típico por NCM (alíquota somada, cobrada na indústria). */
 function monofasicoPadrao(ncm) {
-  if (/^220[123]/.test(ncm)) return 13;                       // bebidas frias: 2,32% + 10,68% (Lei 13.097/2015)
-  if (/^330[3-7]/.test(ncm) || /^3401(1190|2010)/.test(ncm) || /^96032100/.test(ncm)) return 12.5; // perfumaria e higiene: 2,2% + 10,3% (Lei 10.147/2000)
-  if (/^300[34]/.test(ncm)) return 12;                        // medicamentos: 2,1% + 9,9% (Lei 10.147/2000)
-  return null;
+  return REGRAS_MONOFASICO.find((x) => x.re.test(ncm))?.valor ?? null;
 }
 const stPadrao = (ncm) => /^220[123]/.test(ncm); // bebidas: ICMS-ST é comum em todos os estados
 
@@ -1240,8 +1232,8 @@ function partesSimplesNoAno(sn, data) {
 }
 /** O regime de quem vende (painel Quem emite a nota) é o Simples Nacional? */
 const ehSimplesAd = () => emiteSimples();
-/** PIS/Cofins do regime regular de quem vende: 9,25% no lucro real (não cumulativo), 3,65% no presumido. */
-const pcDoRegime = () => (emitente().regime === "presumido" ? 3.65 : 9.25);
+/** PIS/Cofins do regime regular de quem vende: não cumulativo no lucro real, cumulativo no presumido. */
+const pcDoRegime = () => (emitente().regime === "presumido" ? PARAMETROS.pisCofins.lucro_presumido : PARAMETROS.pisCofins.lucro_real);
 
 /** Parte do ICMS/ISS que ainda existe no ano (transição da EC 132: −10% ao ano de 2029 a 2032, extinto em 2033). */
 const fatorIcmsIss = (ano) => (ano <= 2028 ? 1 : ano >= 2033 ? 0 : 1 - (ano - 2028) / 10);
@@ -1288,7 +1280,7 @@ async function renderizarAntesDepois() {
   $("#ad-uf").textContent = uf;
   $("#ad-fabrica-caixa").hidden = !vendeComercio() && !simples;
   $("#ad-fabrica-caixa span").textContent = simples ? "Custo das compras (% do preço de venda)" : "Preço de fábrica (% do preço de venda)";
-  if ($("#ad-icms").dataset.uf !== uf) { $("#ad-icms").value = ICMS_MODAL_2026[uf] ?? 18; $("#ad-icms").dataset.uf = uf; }
+  if ($("#ad-icms").dataset.uf !== uf) { $("#ad-icms").value = ICMS_MODAL_2026[uf] ?? PARAMETROS.icmsModal.padrao; $("#ad-icms").dataset.uf = uf; }
   const snP = simples ? parametrosSimples(false) : null, snS = simples ? parametrosSimples(true) : null;
   const descSn = (p) => `${esc(p.nome)}, ${nFaixa(p.faixa)}, alíquota efetiva de ${pct(p.efetiva, 2)}`;
   $("#ad-padroes-nota").innerHTML = (simples ? `<strong>Simples Nacional:</strong> PIS/Cofins e ICMS (ou ISS) saem do DAS pela partilha da LC 214/2025 — produtos: ${descSn(snP)}${estado.itens.some((i) => i.tipo === "nbs") ? `; serviços: ${descSn(snS)}` : ""}. A coluna de ICMS só vale para itens com ICMS-ST${snP.sublimite ? " e, acima do sublimite, para todos (ICMS e ISS fora do DAS)" : ", que sai do DAS"}. IRPJ, CSLL e contribuição previdenciária também estão no DAS, mas são renda e folha e não entram na conta. ` : "") + `ICMS padrão: alíquota geral de ${esc(uf)} em 2026 (${pct(ICMS_MODAL_2026[uf] ?? 18, 1)}), sem fundo de pobreza. <strong>Atenção:</strong> itens de cesta básica, medicamentos, combustíveis e outros costumam ter ICMS reduzido, isento ou por substituição tributária no estado. Ajuste esses itens na tabela.`;
@@ -1481,7 +1473,7 @@ function premissasAntesDepois(d, itens) {
   const em = emitente();
   const regime = ehSimplesAd()
     ? `Simples Nacional, receita de ${brl(em.rbt12)} nos últimos 12 meses (${nFaixa(faixaSN(em.rbt12))}), ${[itens.some((x) => !x.servico) ? `produtos no ${parametrosSimples(false).nome}` : "", itens.some((x) => x.servico) ? `serviços no ${parametrosSimples(true).nome}` : ""].filter(Boolean).join(" e ")}, CBS e IBS ${em.opcao === "fora" ? "por fora (regime regular)" : "dentro do DAS"} de 2027 em diante; compras de ${pct(num($("#ad-fabrica").value) ?? 60, 0)} do preço, de fornecedores do lucro real`
-    : `PIS/Cofins ${em.regime === "presumido" ? "cumulativo (lucro presumido), 3,65%" : "não cumulativo (lucro real), 9,25%"}`;
+    : `PIS/Cofins ${em.regime === "presumido" ? `cumulativo (lucro presumido), ${pct(PARAMETROS.pisCofins.lucro_presumido)}` : `não cumulativo (lucro real), ${pct(PARAMETROS.pisCofins.lucro_real)}`}`;
   return `<div class="premissas"><h3>Premissas deste cálculo</h3><ul>
     <li>Local: ${esc(mun)} / ${esc(uf)}. Hoje: regras de 2026 (${fmtData(dataAntes())}). Depois: ${fmtData(d)}, CBS de ${pct(aliq.cbs ?? 0, 2)} e IBS de ${pct((aliq.ibsEstadual ?? 0) + (aliq.ibsMunicipal ?? 0), 2)}.</li>
     <li>Quem vende: ${vendeComercio() ? `comércio, com preço de fábrica de ${pct(num($("#ad-fabrica").value) ?? 60, 0)} do preço` : "indústria ou importador"}. ${esc(regime)}.</li>

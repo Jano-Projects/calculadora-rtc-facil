@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.15.0 — 2026-12-10
+
+- **Valores legais num lugar só.** As alíquotas e datas que a base oficial ainda não traz (CBS de referência de cada ano, IBS de teste, início e alíquotas sugeridas do Imposto Seletivo) e os tributos de hoje da aba *Antes e depois* (ICMS de cada estado, PIS/Cofins, monofásico) saem do meio do código e vão para `web/parametros.js`. Cada valor tem a fonte e a data em que foi conferido; os que mudam com frequência têm também uma data para nova conferência. Os textos de ajuda que citam esses valores passam a ser montados a partir do arquivo.
+- **Aviso automático quando um valor vence.** `dev/conferir_parametros.py` acusa a CBS do ano seguinte que faltou depois do prazo do Senado (15/12), o parâmetro que passou da data de nova conferência e o texto (README, ajuda da tela, documentação) que ainda cita a CBS antiga. O teste diário do GitHub roda essa conferência e, se algo vencer, abre o aviso *Parâmetros legais para revisar*. Hoje ele já marca para 31/01/2027 a conferência do Imposto Seletivo (o pacote fiscal que incorporou a MP 1.399/2026 ainda está no Senado) e da tabela de ICMS.
+- Nada muda nas contas nem na tela: os valores são os mesmos da 1.14.0.
+- Guia de desenvolvimento com o passo a passo para atualizar um valor legal.
+
 ## 1.14.0 — 2026-12-10
 
 Revisão contra as publicações do governo até 10/12/2026.
