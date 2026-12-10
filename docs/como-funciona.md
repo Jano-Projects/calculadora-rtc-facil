@@ -45,7 +45,7 @@ Toda conta de CBS, IBS e Imposto Seletivo é da calculadora oficial. A tela acre
 
 | O quê | Onde no código | Por quê |
 |---|---|---|
-| CBS de 11,2% e IBS de 0,05% + 0,05% de 2027 em diante | `ESTIMATIVAS` em `web/app.js` | A base oficial não traz a referência desses anos e a API exige as alíquotas |
+| CBS de 10,4% e IBS de 0,05% + 0,05% de 2027 em diante | `CBS_REFERENCIA` e `ESTIMATIVAS` em `web/app.js` | A base oficial não traz a referência desses anos e a API exige as alíquotas. Cada ano que o Senado fixar ganha uma linha em `CBS_REFERENCIA`, com a fonte |
 | IS de 2,6% (2202.10.00) e 4,2% (2203) | `sugestaoIS2027` em `web/app.js` | A base oficial traz o IS sem alíquota; a MP 1.399/2026 fixou essas |
 | IS zero de 1º/1 a 1º/2/2027 | `INICIO_IS` em `web/app.js` e `web/nfe.js` | A MP só produz efeitos em 2/2/2027; a base oficial começa em 1º/1 |
 | Tributos de hoje, ICMS por estado | aba *Antes e depois*, em `web/app.js` | A calculadora oficial não calcula PIS/Cofins, ICMS, ISS nem IPI |

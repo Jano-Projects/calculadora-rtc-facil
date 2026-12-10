@@ -320,29 +320,53 @@ async function aliquotasReferencia(data, uf, mun) {
   return ref;
 }
 
-/** Estimativas usadas quando a base oficial não tem a alíquota de referência.
- *  CBS: referência de 11,3% para 2027, calculada pelo TCU em 28/10/2026 (pendente de resolução do Senado
- *       até 15/12/2026), menos 0,1 ponto em 2027 e 2028 (LC 214, art. 347) = 11,2%. Depois de 2028 a
- *       referência é recalculada a cada ano; até haver valor, usamos 11,3%.
+/** Alíquota de referência da CBS de cada ano, fixada pelo Senado por resolução (LC 214/2025, arts. 347 a 349;
+ *  o TCU calcula, o Senado fixa até 15 de dezembro do ano anterior). A base oficial ainda não traz esses
+ *  valores (até a versão 1.7.3 ela só tem os de 2026), e a calculadora oficial exige as alíquotas de 2027 em
+ *  diante: por isso eles ficam aqui. QUANDO O SENADO FIXAR UM ANO NOVO, ACRESCENTE UMA LINHA, com a fonte.
+ *  Para um ano sem linha, a tela usa a do último ano fixado e avisa que é estimativa. */
+const CBS_REFERENCIA = {
+  2027: { valor: 10.5, fonte: "A referência foi fixada pelo Senado em 09/12/2026 (Projeto de Resolução 76/2026); o TCU tinha calculado 11,3%." },
+};
+// Em 2027 e 2028 a CBS cobrada é a referência menos 0,1 ponto, por causa do IBS de teste (LC 214, art. 347).
+const REDUCAO_CBS_2027_2028 = 0.1;
+/** Referência da CBS no ano: { valor, ano de onde veio, fixada (true) ou estimada a partir do último ano fixado }. */
+function referenciaCbs(ano) {
+  const anos = Object.keys(CBS_REFERENCIA).map(Number).sort((a, b) => a - b);
+  const deOnde = CBS_REFERENCIA[ano] ? ano : (anos.filter((a) => a <= ano).pop() ?? anos[0]);
+  return { valor: CBS_REFERENCIA[deOnde].valor, ano: deOnde, fixada: deOnde === ano, fonte: CBS_REFERENCIA[deOnde].fonte };
+}
+/** Alíquotas usadas quando a base oficial não tem a de referência.
+ *  CBS: a referência do ano (CBS_REFERENCIA), menos 0,1 ponto em 2027 e 2028.
  *  IBS 2027–2028: 0,05% estadual + 0,05% municipal, fixados pela Emenda Constitucional 132 (ADCT, art. 127). */
-const CBS_REFERENCIA_TCU = 11.3;
-const PRAZO_SENADO = "2026-12-15"; // prazo para o Senado fixar a alíquota de referência de 2027
-const ESTIMATIVAS = (ano) => ({
-  cbs: ano <= 2028 ? Math.round((CBS_REFERENCIA_TCU - 0.1) * 100) / 100 : CBS_REFERENCIA_TCU,
-  ...(ano <= 2028 ? { ibsEstadual: 0.05, ibsMunicipal: 0.05 } : {}),
-});
+const ESTIMATIVAS = (ano) => {
+  const ref = referenciaCbs(ano).valor;
+  return {
+    cbs: ano <= 2028 ? Math.round((ref - REDUCAO_CBS_2027_2028) * 100) / 100 : ref,
+    ...(ano <= 2028 ? { ibsEstadual: 0.05, ibsMunicipal: 0.05 } : {}),
+  };
+};
 const NOMES_ALIQ = { cbs: "CBS", ibsEstadual: "IBS estadual", ibsMunicipal: "IBS municipal" };
+
+/** Frase sobre a origem da CBS preenchida fora da base oficial (fixada pelo Senado ou estimada). */
+function origemCbs(ano) {
+  const r = referenciaCbs(ano);
+  const reduzida = ano <= 2028 ? `, menos ${String(REDUCAO_CBS_2027_2028).replace(".", ",")} ponto em 2027 e 2028 (LC 214, art. 347)` : "";
+  return r.fixada
+    ? ` CBS de ${pct(ESTIMATIVAS(ano).cbs, 1)}: alíquota de referência de ${pct(r.valor, 1)} para ${ano}${reduzida}. ${r.fonte}`
+    : ` CBS de ${pct(ESTIMATIVAS(ano).cbs, 1)} (estimativa): a referência de ${ano} ainda não foi fixada pelo Senado; usamos a de ${r.ano}, de ${pct(r.valor, 1)}${reduzida}.`;
+}
 
 /** Texto explicando de onde vieram as alíquotas preenchidas. */
 function notaAliquotas(ref, d) {
   const partes = [];
   if (ref.estimadas.length) {
-    partes.push(`<strong>Estimativa:</strong> a base oficial não traz alíquota de referência de ${anoDe(d)} para ${ref.estimadas.map((k) => NOMES_ALIQ[k]).join(", ")}.`
-      + (ref.estimadas.includes("cbs") ? (anoDe(d) <= 2028
-        ? " CBS de 11,2%: a referência de 11,3% calculada pelo TCU" + (hoje() <= PRAZO_SENADO
-          ? " (pendente de resolução do Senado até 15/12/2026)"
-          : " (o prazo do Senado para fixá-la terminou em 15/12/2026: confira se foi mantida)") + ", menos 0,1 ponto em 2027 e 2028."
-        : ` CBS de 11,3%: a referência calculada pelo TCU para 2027 (a de ${anoDe(d)} será recalculada).`) : "")
+    const ano = anoDe(d);
+    // Os valores de 2027 e 2028 são de lei (CBS fixada pelo Senado, IBS pela EC 132): só não estão na base oficial.
+    // É estimativa quando a CBS do ano ainda não foi fixada e a tela repete a do último ano fixado.
+    const estimativa = ref.estimadas.includes("cbs") && !referenciaCbs(ano).fixada;
+    partes.push(`<strong>${estimativa ? "Estimativa" : "Fora da base oficial"}:</strong> a base oficial não traz alíquota de referência de ${ano} para ${ref.estimadas.map((k) => NOMES_ALIQ[k]).join(", ")}.`
+      + (ref.estimadas.includes("cbs") ? origemCbs(ano) : "")
       + (ref.estimadas.some((k) => k !== "cbs") ? " IBS de 0,05% + 0,05%, fixado pela Emenda Constitucional 132 para 2027 e 2028." : ""));
   }
   if (ref.faltando.length) partes.push(`<strong>Informe ${ref.faltando.map((k) => NOMES_ALIQ[k]).join(" e ")}:</strong> ainda não há valor publicado para ${anoDe(d)}.`);

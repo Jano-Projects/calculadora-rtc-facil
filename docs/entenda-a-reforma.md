@@ -18,7 +18,7 @@ CBS e IBS formam o chamado **IVA dual**: incidem sobre o valor da operação, co
 | Período | CBS | IBS | Tributos antigos | Na calculadora |
 |---|---|---|---|---|
 | **2026** | 0,9% (teste) | 0,1% estadual (teste) | Todos continuam integralmente | Alíquotas vêm da base oficial; resultado *Calculado*. Valores compensados com PIS/Cofins para quem cumpre as obrigações acessórias. |
-| **2027 e 2028** | Alíquota cheia, reduzida em 0,1 ponto percentual (referência de 11,3% para 2027 calculada pelo TCU, pendente de resolução do Senado; cobrada: 11,2%) | 0,05% estadual + 0,05% municipal | PIS e Cofins **extintos**; IPI zerado, exceto produtos com industrialização incentivada na Zona Franca de Manaus; **IS começa**; ICMS e ISS continuam integralmente | Alíquotas informadas; resultado *Simulado* |
+| **2027 e 2028** | Alíquota cheia, reduzida em 0,1 ponto percentual (referência de 10,5% para 2027 fixada pelo Senado; cobrada: 10,4%) | 0,05% estadual + 0,05% municipal | PIS e Cofins **extintos**; IPI zerado, exceto produtos com industrialização incentivada na Zona Franca de Manaus; **IS começa**; ICMS e ISS continuam integralmente | Alíquotas informadas; resultado *Simulado* |
 | **2029 a 2032** | Alíquota cheia | Sobe a cada ano: 10%, 20%, 30% e 40% da alíquota cheia | ICMS e ISS caem na mesma proporção: 90%, 80%, 70% e 60% | Alíquotas informadas; IBS sem valor publicado |
 | **2033** | Alíquota cheia | Alíquota cheia | ICMS e ISS **extintos** | Alíquotas informadas |
 
@@ -26,7 +26,7 @@ Fonte: Emenda Constitucional 132/2023 (ADCT, arts. 125 a 129) e Lei Complementar
 
 ## Alíquota de referência da CBS em 2027
 
-Em 28/10/2026, o Tribunal de Contas da União calculou a alíquota de referência da CBS para 2027 em **11,3%** (11,3468%, arredondada a uma casa como manda a LC 214). O valor ficou acima dos 9,21% usados antes como estimativa. O Senado tem até 15/12/2026 para fixá-la por resolução; se não fixar, vale a do TCU. A Comissão de Assuntos Econômicos fez audiências públicas em novembro, com o relator Eduardo Braga; até 27/11/2026 a resolução não tinha sido votada. Em 2027 e 2028 a CBS cobrada é a referência menos 0,1 ponto, ou seja, **11,2%**, ao lado do IBS de teste de 0,1%. A referência é recalculada a cada ano durante a transição.
+Em 28/10/2026, o Tribunal de Contas da União calculou a alíquota de referência da CBS para 2027 em 11,3% (11,3468%). Quem fixa a referência é o Senado, por resolução: em **09/12/2026**, o plenário aprovou o Projeto de Resolução 76/2026, da Comissão de Assuntos Econômicos (relator Eduardo Braga), com **10,5%**. Para chegar abaixo do número do TCU, o relator considerou a redução da sonegação e de outras perdas de arrecadação esperada com a reforma. A resolução serve de referência para a lei da CBS de 2027; sem essa lei, vale a da resolução. Em 2027 e 2028 a CBS cobrada é a referência menos 0,1 ponto, ou seja, **10,4%**, ao lado do IBS de teste de 0,1%. O Senado fixa a referência a cada ano até 2033; a de 2028 ainda não existe.
 
 Para a soma de CBS e IBS depois da transição (2033), as estimativas oficiais variam: 26,5% na aprovação da lei e cerca de 28% em estimativas posteriores do Comitê Gestor do IBS.
 
@@ -89,8 +89,8 @@ Em 2026, o Simples não aplica a CBS e o IBS de teste (LC 214/2025, art. 348, II
 | **CST** | Código de Situação Tributária: o tipo de tratamento, por exemplo `000` tributação integral, `200` alíquota reduzida, `410` imunidade e não incidência. É preenchido sozinho a partir da classificação. |
 | **cClassTrib** | Classificação tributária: detalha o CST e diz qual benefício se aplica, por exemplo `200003` para cesta básica. |
 | **Base de cálculo** | Valor sobre o qual a alíquota incide. Na tela, é o campo *Valor* do item. |
-| **Alíquota nominal** | Alíquota antes de reduções, por exemplo CBS de 11,2%. |
-| **Alíquota efetiva** | Alíquota depois da redução. Com 11,2% e redução de 60%, a efetiva é 4,48%. |
+| **Alíquota nominal** | Alíquota antes de reduções, por exemplo CBS de 10,4%. |
+| **Alíquota efetiva** | Alíquota depois da redução. Com 10,4% e redução de 60%, a efetiva é 4,16%. |
 | **Fato gerador** | O momento da operação que define as regras aplicáveis. Na API é o campo `dhFatoGerador`. |
 | **Memória de cálculo** | Texto da calculadora oficial explicando a conta de cada item. Clique na linha do detalhamento para ver. |
 | **Calculado / Simulado** | *Calculado* usa só dados da base oficial (2026). *Simulado* usa alíquotas que você informou (2027 em diante). |
@@ -101,6 +101,8 @@ Em 2026, o Simples não aplica a CBS e o IBS de teste (LC 214/2025, art. 348, II
 - [Senado: novos tributos começam a ser testados em 2026, e a transição vai até 2033](https://www12.senado.leg.br/noticias/materias/2024/12/16/novos-tributos-comecam-a-ser-testados-em-2026-e-transicao-vai-ate-2033)
 - [Receita Federal: material de apoio do curso sobre a Reforma Tributária do Consumo](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/reforma-tributaria-do-consumo/curso/material-de-apoio/curso-cfc-rfb-modulo-1-mombelli_maio-2026-final.pdf)
 - [TCU: Tribunal calcula alíquota de referência de 11,3% para o novo tributo sobre o consumo](https://portal.tcu.gov.br/imprensa/noticias/tcu-calcula-aliquota-de-referencia-de-113-para-novo-tributo-sobre-consumo)
+- [Senado: Projeto de Resolução 76/2026, que fixa a alíquota de referência da CBS de 2027](https://www25.senado.leg.br/web/atividade/materias/-/materia/176876)
+- [Senado: comissão aprova CBS de 10,5% para 2027 (09/12/2026)](https://www12.senado.leg.br/noticias/materias/2026/12/09/comissao-do-senado-aprova-contribuicao-sobre-bens-e-servicos-de-10-5-para-2027)
 - [Senado: CAE debate a alíquota da futura CBS (18/11/2026)](https://www12.senado.leg.br/noticias/materias/2026/11/18/cae-debate-reducao-da-sonegacao-como-saida-para-baixar-aliquota-da-futura-cbs)
 - [Congresso Nacional: tramitação da Medida Provisória 1.399/2026](https://www.congressonacional.leg.br/pt_BR/materias/medidas-provisorias/-/mpv/176208)
 - [Senado: Anexo XIX da LC 214/2025 (partilha do Simples Nacional, indústria)](https://legis.senado.leg.br/norma/40180341/publicacao/40181111)
