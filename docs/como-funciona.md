@@ -41,13 +41,13 @@ Numa nota emitida antes de 2 de fevereiro de 2027, o grupo `impostoSeletivo` vai
 
 ## O que a tela faz além de repassar
 
-Toda conta de CBS, IBS e Imposto Seletivo é da calculadora oficial. A tela acrescenta só o que a calculadora ainda não cobre, sempre avisando na própria tela:
+Toda conta de CBS, IBS e Imposto Seletivo é da calculadora oficial. A tela acrescenta só o que a calculadora ainda não cobre, sempre avisando na própria tela. Os números desses acréscimos (e os tributos de hoje da aba *Antes e depois*: ICMS de cada estado, PIS/Cofins e monofásico) ficam todos em `web/parametros.js`, com a fonte e a data em que foram conferidos:
 
 | O quê | Onde no código | Por quê |
 |---|---|---|
-| CBS de 10,4% e IBS de 0,05% + 0,05% de 2027 em diante | `CBS_REFERENCIA` e `ESTIMATIVAS` em `web/app.js` | A base oficial não traz a referência desses anos e a API exige as alíquotas. Cada ano que o Senado fixar ganha uma linha em `CBS_REFERENCIA`, com a fonte |
-| IS de 2,6% (2202.10.00) e 4,2% (2203) | `sugestaoIS2027` em `web/app.js` | A base oficial traz o IS sem alíquota; a MP 1.399/2026 fixou essas |
-| IS zero de 1º/1 a 1º/2/2027 | `INICIO_IS` em `web/app.js` e `web/nfe.js` | A MP só produz efeitos em 2/2/2027; a base oficial começa em 1º/1 |
+| CBS de 10,4% e IBS de 0,05% + 0,05% de 2027 em diante | `cbsReferencia` e `ibs20272028` em `web/parametros.js`; `ESTIMATIVAS` em `web/app.js` | A base oficial não traz a referência desses anos e a API exige as alíquotas. Cada ano que o Senado fixar ganha uma linha em `cbsReferencia.anos`, com a fonte |
+| IS de 2,6% (2202.10.00) e 4,2% (2203) | `impostoSeletivo.sugestoes` em `web/parametros.js` | A base oficial traz o IS sem alíquota; a MP 1.399/2026 fixou essas |
+| IS zero de 1º/1 a 1º/2/2027 | `impostoSeletivo.inicio` em `web/parametros.js` (usado como `INICIO_IS` em `web/app.js` e `web/nfe.js`) | A MP só produz efeitos em 2/2/2027; a base oficial começa em 1º/1 |
 | Tributos de hoje, ICMS por estado | aba *Antes e depois*, em `web/app.js` | A calculadora oficial não calcula PIS/Cofins, ICMS, ISS nem IPI |
 | Alíquota efetiva e partilha do Simples, DAS da nota | `web/simples.js` (tabelas da LC 214/2025) | A calculadora do Simples recebe as alíquotas efetivas prontas (o PGDAS as calcula) e não calcula o DAS |
 

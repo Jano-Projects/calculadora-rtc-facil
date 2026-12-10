@@ -36,7 +36,7 @@ Leia antes de usar os resultados para qualquer decisão. Cada item diz **o que p
 | IBS estadual e municipal (2027 e 2028) | 0,05% + 0,05% | Fixado pela Emenda Constitucional 132. |
 | IBS (2029 em diante) | em branco | Não há valor publicado; você informa. |
 
-**O que fazer.** Antes de usar um resultado de 2027 em diante, confira as alíquotas no quadro da tela, onde aparece a origem de cada uma. Se uma lei fixar para 2027 uma CBS diferente da resolução, vale a da lei. Quando a calculadora oficial trouxer a alíquota numa versão nova, a ferramenta se atualiza sozinha e passa a usá-la; se ela for diferente da que a tela usaria, o quadro avisa. Para cada ano novo que o Senado fixar, a tabela `CBS_REFERENCIA` em `web/app.js` ganha uma linha.
+**O que fazer.** Antes de usar um resultado de 2027 em diante, confira as alíquotas no quadro da tela, onde aparece a origem de cada uma. Se uma lei fixar para 2027 uma CBS diferente da resolução, vale a da lei. Quando a calculadora oficial trouxer a alíquota numa versão nova, a ferramenta se atualiza sozinha e passa a usá-la; se ela for diferente da que a tela usaria, o quadro avisa. Para cada ano novo que o Senado fixar, a tabela `cbsReferencia` em `web/parametros.js` ganha uma linha; o teste diário do GitHub avisa se, depois de 15/12, ela ainda não estiver lá.
 
 ## 5. Imposto Seletivo: alíquotas provisórias e início em fevereiro de 2027
 

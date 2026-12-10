@@ -8,6 +8,10 @@ name: Motor oficial
 #   - toda segunda-feira: sempre, mesmo sem versão nova;
 #   - quando muda o código de instalação, ou à mão (Actions > Motor oficial > Run workflow).
 # Se algo falhar numa execução agendada, abre um aviso (issue) no repositório.
+#
+# Todo dia também confere os parâmetros legais de web/parametros.js (dev/conferir_parametros.py --estrito):
+# se a CBS do ano seguinte não foi acrescentada depois do prazo do Senado, ou se algum parâmetro passou do
+# "revisar_ate", o job "Parâmetros legais" falha e abre um aviso próprio com a lista do que revisar.
 
 on:
   schedule:
@@ -15,7 +19,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['app/**', 'web/**', 'iniciar.sh', 'iniciar.bat', 'scripts/**', 'dev/teste_tela.py', '.github/workflows/motor-oficial.yml']
+    paths: ['app/**', 'web/**', 'iniciar.sh', 'iniciar.bat', 'scripts/**', 'dev/teste_tela.py', 'dev/conferir_parametros.py', '.github/workflows/motor-oficial.yml']
 
 permissions:
   contents: read
@@ -185,6 +189,47 @@ jobs:
           existente=$(gh issue list --state open --search "in:title \"$titulo\"" --json number --jq '.[0].number')
           if [ -n "$existente" ]; then
             gh issue comment "$existente" --body "Falhou de novo: $EXECUCAO"
+          else
+            gh issue create --title "$titulo" --body "$corpo"
+          fi
+
+  parametros:
+    name: Parâmetros legais
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir web/parametros.js (vencidos e incoerências)
+        run: python3 dev/conferir_parametros.py --estrito
+
+  avisar-parametros:
+    name: Avisar parâmetros para revisar
+    needs: [parametros]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Abrir ou comentar o aviso
+        run: |
+          lista=$(GITHUB_ACTIONS= python3 dev/conferir_parametros.py --estrito || true)
+          titulo="Parâmetros legais para revisar"
+          corpo="A conferência diária de \`web/parametros.js\` encontrou valores para revisar:
+
+          \`\`\`
+          $lista
+          \`\`\`
+
+          Execução: $EXECUCAO
+
+          O que fazer: confira cada valor na fonte indicada no arquivo, atualize o valor, a fonte e o \`conferido_em\` (e adie o \`revisar_ate\`), rode \`python3 dev/conferir_parametros.py\` e publique uma versão nova."
+          existente=$(gh issue list --state open --search "in:title \"$titulo\"" --json number --jq '.[0].number')
+          if [ -n "$existente" ]; then
+            gh issue comment "$existente" --body "Ainda pendente: $EXECUCAO"
           else
             gh issue create --title "$titulo" --body "$corpo"
           fi
