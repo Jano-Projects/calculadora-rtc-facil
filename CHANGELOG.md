@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.14.0 — 2026-12-10
+
+Revisão contra as publicações do governo até 10/12/2026.
+
+- **CBS de 2027 pela alíquota fixada pelo Senado.** Em 09/12/2026, o Senado aprovou o Projeto de Resolução 76/2026, que fixa a alíquota de referência da CBS de 2027 em **10,5%** (o TCU tinha calculado 11,3%). A tela passa a preencher **10,4%** em 2027 (a referência menos 0,1 ponto, LC 214, art. 347), e o quadro de alíquotas diz que o valor está fora da base oficial e de onde ele vem.
+- **2028 em diante, marcado como estimativa.** O Senado fixa a referência a cada ano. Enquanto um ano não tem a sua, a tela repete a do último ano fixado (10,4% em 2028, 10,5% de 2029 em diante) e escreve *Estimativa* no quadro.
+- **Pronto para os próximos anos.** A referência de cada ano fica numa tabela (`CBS_REFERENCIA` em `web/app.js`), com a fonte ao lado: quando o Senado fixar a de 2028, basta uma linha nova. Se a calculadora oficial passar a trazer a alíquota, vale a dela, e o quadro avisa se for diferente.
+- A NF-e de exemplo (aba *Conferir NF-e*) foi refeita com CBS de 10,4%; o item 3 continua com o erro proposital na base.
+- Ajuda da tela, README e documentação (entenda a reforma, pontos de atenção, perguntas frequentes, guia de uso, como funciona) atualizados.
+
 ## 1.13.1 — 2026-12-07
 
 - **Instalar o Aprendiz, mais seguro** (o mesmo ajuste feito no JasperLivre após alertas do CodeQL): o instalador baixado é gravado com um nome fixo, escolhido pela calculadora, e não com o nome que vem da resposta do GitHub; é esse nome que entra no comando que abre o instalador. E o download só é aceito da página de versões do próprio Aprendiz. O SHA-256 continua conferido antes.

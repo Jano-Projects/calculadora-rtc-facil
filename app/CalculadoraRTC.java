@@ -39,7 +39,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.13.1";
+    static final String VERSAO_PAINEL = "1.14.0";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -428,11 +428,12 @@ public class CalculadoraRTC {
         log("Pronto! Motor " + versao + " em uso.");
     }
 
-    /** Faz um cálculo simples (arroz da cesta básica) no motor; devolve null se deu certo ou a falha. */
+    /** Faz um cálculo simples (arroz da cesta básica) no motor; devolve null se deu certo ou a falha.
+     *  De 2027 em diante a API exige as alíquotas: qualquer valor válido serve; usamos os de 2027 (CBS 10,4%). */
     static String calculoDeTeste() {
         LocalDate hoje = LocalDate.now();
         String aliquotas = hoje.getYear() >= 2027
-                ? ",\"aliquotasNominais\":{\"cbs\":11.2,\"ibsEstadual\":0.05,\"ibsMunicipal\":0.05}" : "";
+                ? ",\"aliquotasNominais\":{\"cbs\":10.4,\"ibsEstadual\":0.05,\"ibsMunicipal\":0.05}" : "";
         String corpo = "{\"id\":\"teste\",\"versao\":\"1.0.0\",\"dhFatoGerador\":\"" + hoje + "T12:00:00-03:00\","
                 + "\"municipio\":3550308,\"uf\":\"SP\",\"itens\":[{\"numero\":1,\"ncm\":\"10063021\",\"cst\":\"200\","
                 + "\"cClassTrib\":\"200003\",\"baseCalculo\":100.00,\"quantidade\":1,\"unidade\":\"KG\"" + aliquotas + "}]}";

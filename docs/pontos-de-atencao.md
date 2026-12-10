@@ -24,18 +24,19 @@ Leia antes de usar os resultados para qualquer decisão. Cada item diz **o que p
 
 **O que fazer.** Trate os valores de 2026 como **destaque obrigatório na nota fiscal**, não como custo. Empresas do Simples Nacional não aplicam as alíquotas de teste.
 
-## 4. De 2027 em diante o cálculo é simulado e as alíquotas são estimativas
+## 4. De 2027 em diante o cálculo é simulado e as alíquotas vêm da tela
 
 **O que pode enganar.** A partir de 2027, a calculadora oficial **exige que as alíquotas sejam informadas** e marca o resultado como *Simulado*. Na versão 1.7.2, a base oficial não traz mais alíquotas de referência para esses anos. Por isso a tela preenche:
 
 | Alíquota | Valor preenchido | De onde vem |
 |---|---|---|
-| CBS (2027 e 2028) | 11,2% | Referência de 11,3% calculada pelo TCU em 28/10/2026, menos 0,1 ponto em 2027 e 2028 (LC 214, art. 347). O Senado tem até 15/12/2026 para fixar a referência por resolução; se não fixar, vale a do TCU. |
-| CBS (2029 em diante) | 11,3% | A referência de 2027, só como ponto de partida: ela é recalculada a cada ano. |
+| CBS (2027) | 10,4% | Referência de 10,5% fixada pelo Senado em 09/12/2026 (Projeto de Resolução 76/2026), menos 0,1 ponto em 2027 e 2028 (LC 214, art. 347). O TCU tinha calculado 11,3%. |
+| CBS (2028) | 10,4% | **Estimativa**: a referência de 2027 menos 0,1 ponto, até o Senado fixar a de 2028. |
+| CBS (2029 em diante) | 10,5% | **Estimativa**: a referência do último ano fixado, só como ponto de partida; ela é fixada a cada ano. |
 | IBS estadual e municipal (2027 e 2028) | 0,05% + 0,05% | Fixado pela Emenda Constitucional 132. |
 | IBS (2029 em diante) | em branco | Não há valor publicado; você informa. |
 
-**O que fazer.** Antes de usar um resultado de 2027 em diante, confira as alíquotas no quadro da tela, onde aparece a origem de cada uma. Até 27/11/2026 o Senado não tinha votado a resolução; depois de 15/12/2026, a nota da tela passa a pedir que você confira se os 11,3% foram mantidos. Quando a resolução for publicada, a calculadora oficial deve trazer a alíquota numa versão nova, a ferramenta se atualiza sozinha e passa a usá-la no lugar da estimativa.
+**O que fazer.** Antes de usar um resultado de 2027 em diante, confira as alíquotas no quadro da tela, onde aparece a origem de cada uma. Se uma lei fixar para 2027 uma CBS diferente da resolução, vale a da lei. Quando a calculadora oficial trouxer a alíquota numa versão nova, a ferramenta se atualiza sozinha e passa a usá-la; se ela for diferente da que a tela usaria, o quadro avisa. Para cada ano novo que o Senado fixar, a tabela `CBS_REFERENCIA` em `web/app.js` ganha uma linha.
 
 ## 5. Imposto Seletivo: alíquotas provisórias e início em fevereiro de 2027
 
