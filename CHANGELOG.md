@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.16.1 — 2026-12-14
+
+- **Espelho do Maven Central quando o central recusa.** Ao instalar ou atualizar a calculadora oficial, o repositório central do Maven às vezes responde HTTP 429 (excesso de pedidos), sobretudo em redes que saem por um endereço só e nas máquinas do GitHub: o teste do Windows da 1.16.0 falhou assim, depois de 5 tentativas em 7 minutos. Agora o `maven-wrapper.jar` é tentado na mesma hora no espelho do Google Cloud Storage (cópia fiel do central), e, depois de uma recusa, o Maven e as dependências também vêm dele. O registro diz de onde cada coisa veio. `CALC_RTC_ESPELHO_MAVEN` troca o espelho; `-` desliga.
+
 ## 1.16.0 — 2026-12-14
 
 - **Código de acesso para usar pela rede.** Com `--rede`, a calculadora não fica mais aberta para qualquer computador da rede: o terminal mostra um código de 6 dígitos, que muda a cada abertura, e quem vem de outro computador o digita uma vez numa página simples antes de usar. Cinco códigos errados seguidos de um mesmo endereço bloqueiam esse endereço por um minuto, e o tempo dobra a cada novo bloqueio. Quem usa o próprio computador continua sem código.

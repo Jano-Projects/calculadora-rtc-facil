@@ -40,7 +40,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.16.0";
+    static final String VERSAO_PAINEL = "1.16.1";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -794,6 +794,18 @@ public class CalculadoraRTC {
     }
 
     // ================================================================== Maven / arquivos
+    /** O repositório central do Maven e um espelho dele (o do Google Cloud Storage, cópia fiel do central).
+     *  O central às vezes recusa por excesso de pedidos (HTTP 429), sobretudo em máquinas compartilhadas
+     *  (GitHub Actions, redes de empresa que saem por um IP só). Aí os downloads passam para o espelho.
+     *  CALC_RTC_ESPELHO_MAVEN troca o espelho; vazio ("-") desliga. */
+    static final String CENTRAL_MAVEN = env("CALC_RTC_CENTRAL_MAVEN", "https://repo.maven.apache.org/maven2/");  // trocar só em testes
+    static final String ESPELHO_MAVEN = env("CALC_RTC_ESPELHO_MAVEN",
+            "https://maven-central.storage-download.googleapis.com/maven2/").replaceAll("/+$", "") + "/";
+    /** Passa a true quando o central recusou: as próximas execuções do Maven já usam o espelho. */
+    static volatile boolean usarEspelhoMaven = false;
+
+    static boolean temEspelho() { return !ESPELHO_MAVEN.equals("-/") && !ESPELHO_MAVEN.equals("/"); }
+
     /** Roda o Maven Wrapper; se falhar (em geral, download interrompido), tenta de novo até 2 vezes.
      *  Se o log mostrar que o repositório recusou por excesso de pedidos (HTTP 429), espera mais. */
     static void executar(Path dir, Path log, List<String> argsMaven) throws Exception {
@@ -806,6 +818,13 @@ public class CalculadoraRTC {
                 String fim = ultimasLinhas(log, 60);
                 boolean excesso = fim.contains("429") || fim.contains("Too Many Requests");
                 long espera = excesso ? 60_000L * tentativa : 10_000L;
+                if (excesso && temEspelho() && !usarEspelhoMaven) {
+                    // Em vez de só esperar o central liberar, a próxima tentativa já baixa do espelho.
+                    usarEspelhoMaven = true;
+                    espera = 5_000L;
+                    log("O repositório central do Maven recusou por excesso de pedidos; a próxima tentativa usa o espelho "
+                            + ESPELHO_MAVEN);
+                }
                 log("O Maven falhou" + (excesso ? " (o repositório recusou por excesso de pedidos)" : "")
                         + "; tentando de novo em " + espera / 1000 + " segundos...");
                 Files.writeString(log, "\n--- nova tentativa ---\n", StandardOpenOption.APPEND);
@@ -818,7 +837,8 @@ public class CalculadoraRTC {
     /**
      * O mvnw baixa o .mvn/wrapper/maven-wrapper.jar na primeira execução. Se esse download falha,
      * o script apaga o arquivo e o erro só aparece depois ("MavenWrapperMain" não encontrado).
-     * Aqui o arquivo é baixado antes, pelo Java, com até 3 tentativas (e sem depender do PowerShell no Windows).
+     * Aqui o arquivo é baixado antes, pelo Java, com até 5 tentativas (e sem depender do PowerShell no Windows).
+     * Se o central falhar, cada tentativa também tenta o espelho (ESPELHO_MAVEN) antes de esperar.
      */
     static void garantirWrapperJar(Path raiz, Path log) throws Exception {
         Path jar = raiz.resolve(".mvn/wrapper/maven-wrapper.jar");
@@ -847,11 +867,28 @@ public class CalculadoraRTC {
         }
         IOException ultimo = null;
         final int tentativas = 5;
+        String espelho = url.startsWith(CENTRAL_MAVEN) && temEspelho()
+                ? ESPELHO_MAVEN + url.substring(CENTRAL_MAVEN.length()) : null;
         for (int tentativa = 1; tentativa <= tentativas; tentativa++) {
             try {
-                baixar(url, jar);
+                String origem = url;
+                try {
+                    baixar(url, jar);
+                } catch (IOException doCentral) {
+                    // Recusa ou falha no central: tenta na hora o espelho, antes de esperar.
+                    if (espelho == null) throw doCentral;
+                    Files.deleteIfExists(jar);
+                    log("Download do Maven Wrapper falhou no central (" + descrever(doCentral) + "); tentando o espelho.");
+                    origem = espelho;
+                    try {
+                        baixar(espelho, jar);
+                    } catch (IOException doEspelho) {
+                        throw doCentral;   // a espera segue o que o central pediu
+                    }
+                    usarEspelhoMaven = true;   // o resto do Maven também vem do espelho
+                }
                 if (tamanho(jar) > 0) {
-                    Files.writeString(log, "maven-wrapper.jar baixado de " + url + "\n", StandardOpenOption.APPEND);
+                    Files.writeString(log, "maven-wrapper.jar baixado de " + origem + "\n", StandardOpenOption.APPEND);
                     if (local != null) {
                         try {
                             Files.createDirectories(local.getParent());
@@ -883,12 +920,32 @@ public class CalculadoraRTC {
         } else {
             cmd.add("./mvnw");
         }
+        if (usarEspelhoMaven && temEspelho()) {
+            // Configuração global do Maven só com o espelho do central (a do usuário, com proxy etc., continua valendo).
+            Path config = dir.resolve(".mvn").resolve("espelho-central.xml");
+            Files.createDirectories(config.getParent());
+            Files.writeString(config, """
+                    <settings>
+                      <mirrors>
+                        <mirror>
+                          <id>espelho-central</id>
+                          <name>Espelho do Maven Central (Calculadora RTC Fácil)</name>
+                          <url>%s</url>
+                          <mirrorOf>central</mirrorOf>
+                        </mirror>
+                      </mirrors>
+                    </settings>
+                    """.formatted(ESPELHO_MAVEN));
+            cmd.addAll(List.of("-gs", config.toString()));
+        }
         cmd.addAll(argsMaven);
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()));
         String javaHome = System.getProperty("java.home");
         Map<String, String> ambiente = pb.environment();
         ambiente.put("JAVA_HOME", javaHome);
+        // O mvnw baixa o próprio Maven do central; MVNW_REPOURL troca a origem pelo espelho.
+        if (usarEspelhoMaven && temEspelho()) ambiente.put("MVNW_REPOURL", ESPELHO_MAVEN.replaceAll("/$", ""));
         // No Windows a variável se chama "Path" (no Linux, "PATH"); o mapa do Java diferencia maiúsculas.
         // Procura sem diferenciar, para acrescentar o Java sem perder o resto do caminho (onde está o PowerShell).
         String chavePath = ambiente.keySet().stream().filter(k -> k.equalsIgnoreCase("PATH")).findFirst().orElse("PATH");

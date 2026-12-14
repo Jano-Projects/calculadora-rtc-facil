@@ -37,6 +37,7 @@ Na versão instalada, ela se encerra sozinha 20 minutos depois que a última aba
 ### "falha ao executar 'mvnw …'"
 Abra `dados/logs/instalacao-<versão>.log` e procure a primeira linha com `ERROR`. As causas mais comuns:
 - **Download de dependências interrompido.** Tente de novo pelo botão *Procurar atualização agora*.
+- **"HTTP 429" ou "Too Many Requests".** O repositório central do Maven recusou por excesso de pedidos, o que acontece em redes que saem todas pelo mesmo endereço (empresas, máquinas na nuvem). Desde a 1.16.1 o programa passa sozinho para um espelho do central (o do Google Cloud Storage) e avisa no registro. Se a sua rede bloquear o espelho, troque-o com `CALC_RTC_ESPELHO_MAVEN=<endereço>` ou desligue com `CALC_RTC_ESPELHO_MAVEN=-`.
 - **Pouco espaço em disco.** São necessários ~1,5 GB.
 - **A Receita publicou uma versão que não compila.** A versão anterior continua funcionando. Aguarde a correção ou fixe uma versão com `--versao`.
 

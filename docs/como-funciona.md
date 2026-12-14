@@ -64,6 +64,7 @@ Toda conta de CBS, IBS e Imposto Seletivo é da calculadora oficial. A tela acre
 2. **Baixar.** `…/archive/refs/tags/<versão>.zip` vai para `dados/fontes/<versão>`.
 3. **Gerar o banco** (passo 3 do README oficial): `mvnw flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf`.
 4. **Compilar** (passo 6 do README oficial, sem os testes): `mvnw clean package -DskipTests`.
+   Os passos 3 e 4 baixam o Maven e as dependências do repositório central (`repo.maven.apache.org`). Se ele recusar por excesso de pedidos (HTTP 429), o programa passa a usar o espelho `maven-central.storage-download.googleapis.com/maven2/` (cópia fiel do central, mantida no Google Cloud Storage): o `maven-wrapper.jar` é tentado no espelho na mesma hora, e as execuções seguintes do Maven recebem `-gs .mvn/espelho-central.xml` (um `<mirror>` do `central`) e `MVNW_REPOURL`. `CALC_RTC_ESPELHO_MAVEN` troca o espelho (`-` desliga).
 5. **Publicar** o JAR e o banco em `dados/motor/<versão>/`. A pasta é montada como `.tmp` e renomeada no fim, para não deixar uma versão pela metade.
 6. **Trocar sem parar.** O motor novo sobe numa porta livre. Quando `GET /api/calculadora/dados-abertos/versao` responde 200, o proxy passa a apontar para ele e o antigo é desligado.
 7. **Limpar.** Ficam a versão em uso e a anterior. As mais antigas e o código-fonte são apagados.

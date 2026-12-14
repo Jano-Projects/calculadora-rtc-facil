@@ -159,7 +159,7 @@ iniciar.bat  [opções]          (Windows, portátil)
   --criar-atalho       cria o atalho e encerra (versão portátil)
 ```
 
-Variáveis de ambiente: `CALC_RTC_PORTA`, `CALC_RTC_HORAS_VERIFICACAO` (0 desliga a verificação periódica), `CALC_RTC_VERSAO`, `CALC_RTC_JAVA_HOME` (usar um JDK 25 já instalado), `CALC_RTC_REPO` (outro repositório/fork), `CALC_RTC_DADOS` (pasta de dados) e `CALC_RTC_ENCERRAR_MIN` (minutos sem abas abertas até encerrar no modo do ícone; 0 desliga).
+Variáveis de ambiente: `CALC_RTC_PORTA`, `CALC_RTC_HORAS_VERIFICACAO` (0 desliga a verificação periódica), `CALC_RTC_VERSAO`, `CALC_RTC_JAVA_HOME` (usar um JDK 25 já instalado), `CALC_RTC_REPO` (outro repositório/fork), `CALC_RTC_DADOS` (pasta de dados) `CALC_RTC_ENCERRAR_MIN` (minutos sem abas abertas até encerrar no modo do ícone; 0 desliga) e `CALC_RTC_ESPELHO_MAVEN` (espelho do Maven Central usado quando o central recusa por excesso de pedidos; `-` desliga).
 
 ## Requisitos
 
