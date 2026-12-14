@@ -14,6 +14,7 @@
  * Licença MIT.
  */
 
+import com.sun.net.httpserver.Filter;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -39,7 +40,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.15.0";
+    static final String VERSAO_PAINEL = "1.16.0";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -159,6 +160,8 @@ public class CalculadoraRTC {
         Files.writeString(dados.resolve(ARQ_PORTA), String.valueOf(porta)); // para a próxima abertura achar esta
         String url = "http://localhost:" + porta + "/";
         log("Painel disponível em " + url + (rede ? " (também acessível pela rede local)" : ""));
+        if (rede) log("Código de acesso para os outros computadores da rede: " + AcessoRede.codigoFormatado()
+                + " (muda a cada abertura; quem usa este computador não precisa dele).");
         if (abrirNavegador) abrirNoNavegador(url);
 
         if (apiExterna != null) {
@@ -1083,6 +1086,111 @@ public class CalculadoraRTC {
         t.start();
     }
 
+    // ================================================================== acesso pela rede (--rede)
+    /** Encerrar, atualizar e ler o log mudam ou expõem esta máquina: só valem para quem está nela,
+     *  mesmo com --rede e com o código de acesso. Responde 403 e devolve false para os outros. */
+    static boolean soDestaMaquina(HttpExchange ex) throws IOException {
+        if (ex.getRemoteAddress().getAddress().isLoopbackAddress()) return true;
+        responderJson(ex, 403, "{\"erro\":\"só pelo computador em que a calculadora está aberta\"}");
+        return false;
+    }
+
+    /**
+     * Porteiro do acesso pela rede. Sem --rede ele nem é instalado (o servidor só escuta 127.0.0.1).
+     * Com --rede, quem chega de outro computador vê a página /acesso e digita o código de 6 dígitos que
+     * aparece no terminal; acertando, recebe um cookie (HttpOnly, SameSite=Strict) com um segredo aleatório
+     * de 256 bits, que vale até a calculadora fechar. Quem usa o próprio computador passa direto.
+     * Contra tentativa e erro: 5 erros seguidos de um mesmo endereço bloqueiam esse endereço por 1 minuto,
+     * dobrando a cada novo bloqueio (até 1 hora).
+     */
+    static final class AcessoRede extends Filter {
+        static final java.security.SecureRandom ALEATORIO = new java.security.SecureRandom();
+        static final String CODIGO = String.format("%06d", ALEATORIO.nextInt(1_000_000));
+        static final String SEGREDO = HexFormat.of().formatHex(bytes(32));
+        static final String COOKIE = "calcrtc_acesso";
+        /** endereço → {erros seguidos, bloqueios até agora, bloqueado até (ms)} */
+        static final Map<InetAddress, long[]> tentativas = new ConcurrentHashMap<>();
+
+        static byte[] bytes(int n) { byte[] b = new byte[n]; ALEATORIO.nextBytes(b); return b; }
+        static String codigoFormatado() { return CODIGO.substring(0, 3) + " " + CODIGO.substring(3); }
+
+        @Override public String description() { return "código de acesso para quem vem de outro computador"; }
+
+        @Override public void doFilter(HttpExchange ex, Chain chain) throws IOException {
+            if (ex.getRemoteAddress().getAddress().isLoopbackAddress() || temCookie(ex)) { chain.doFilter(ex); return; }
+            try (ex) {
+                String caminho = ex.getRequestURI().getPath();
+                if (caminho.equals("/acesso")) {
+                    if ("POST".equals(ex.getRequestMethod())) conferir(ex); else pagina(ex, 200, null);
+                } else if (caminho.startsWith("/painel/") || caminho.startsWith("/api")) {
+                    responderJson(ex, 401, "{\"erro\":\"digite o código de acesso em /acesso\"}");
+                } else {
+                    ex.getResponseHeaders().set("Location", "/acesso");
+                    ex.sendResponseHeaders(303, -1);
+                }
+            }
+        }
+
+        static boolean temCookie(HttpExchange ex) {
+            byte[] esperado = (COOKIE + "=" + SEGREDO).getBytes(StandardCharsets.UTF_8);
+            for (String linha : ex.getRequestHeaders().getOrDefault("Cookie", List.of()))
+                for (String c : linha.split(";"))
+                    if (java.security.MessageDigest.isEqual(c.trim().getBytes(StandardCharsets.UTF_8), esperado)) return true;
+            return false;
+        }
+
+        static void conferir(HttpExchange ex) throws IOException {
+            InetAddress quem = ex.getRemoteAddress().getAddress();
+            long agora = System.currentTimeMillis();
+            long[] t = tentativas.computeIfAbsent(quem, k -> new long[3]);
+            synchronized (t) {
+                if (t[2] > agora) {
+                    pagina(ex, 429, "Muitas tentativas erradas. Espere " + ((t[2] - agora) / 1000 + 1) + " segundos e tente de novo.");
+                    return;
+                }
+                byte[] corpo = ex.getRequestBody().readNBytes(1024);
+                String digitado = URLDecoder.decode(new String(corpo, StandardCharsets.UTF_8), StandardCharsets.UTF_8)
+                        .replaceFirst("^codigo=", "").replaceAll("\\D", "");
+                if (java.security.MessageDigest.isEqual(digitado.getBytes(StandardCharsets.UTF_8), CODIGO.getBytes(StandardCharsets.UTF_8))) {
+                    tentativas.remove(quem);
+                    log("Acesso liberado para " + quem.getHostAddress() + ".");
+                    ex.getResponseHeaders().add("Set-Cookie", COOKIE + "=" + SEGREDO + "; Path=/; HttpOnly; SameSite=Strict");
+                    ex.getResponseHeaders().set("Location", "/");
+                    ex.sendResponseHeaders(303, -1);
+                    return;
+                }
+                if (++t[0] >= 5) {
+                    t[0] = 0;
+                    t[2] = agora + Math.min(60_000L << Math.min(t[1]++, 6), 3_600_000L);
+                    log("Código de acesso errado 5 vezes seguidas por " + quem.getHostAddress() + ": endereço bloqueado por um tempo.");
+                }
+                pagina(ex, 403, "Código errado. Confira o código no terminal do computador em que a calculadora está aberta.");
+            }
+        }
+
+        static void pagina(HttpExchange ex, int status, String aviso) throws IOException {
+            String html = """
+                    <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <title>Calculadora RTC Fácil — código de acesso</title>
+                    <style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#1f2933}
+                    input{font-size:1.5rem;letter-spacing:.3em;width:9em;padding:.3em}button{font-size:1.1rem;padding:.5em 1.2em;margin-left:.5em}
+                    .aviso{color:#b42318}</style></head><body>
+                    <h1>Código de acesso</h1>
+                    <p>A calculadora está aberta noutro computador. Digite o código de 6 dígitos que aparece no terminal dele
+                    (ele muda a cada vez que a calculadora abre).</p>
+                    %s
+                    <form method="post" action="/acesso"><input name="codigo" inputmode="numeric" autocomplete="off" autofocus
+                    maxlength="7" aria-label="Código de acesso"><button type="submit">Entrar</button></form>
+                    </body></html>""".formatted(aviso == null ? "" : "<p class=\"aviso\">" + aviso + "</p>");
+            byte[] b = html.getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
+            ex.getResponseHeaders().set("Cache-Control", "no-store");
+            ex.sendResponseHeaders(status, b.length);
+            ex.getResponseBody().write(b);
+        }
+    }
+
     // ================================================================== servidor web + proxy
     /** Sobe o servidor HTTP do painel (só localhost, a menos que --rede): /painel/ (estado), /api/ (proxy para o motor)
      *  e / (arquivos da pasta web/). Se a porta estiver ocupada, tenta as 19 seguintes. */
@@ -1092,10 +1200,13 @@ public class CalculadoraRTC {
         for (int p = portaWeb; p < portaWeb + 20; p++) {
             try {
                 HttpServer s = HttpServer.create(new InetSocketAddress(endereco, p), 64);
-                s.createContext("/painel/", CalculadoraRTC::tratarPainel);
-                s.createContext("/api/", CalculadoraRTC::tratarProxy);
-                s.createContext("/api-simples/", CalculadoraRTC::tratarProxySimples);
-                s.createContext("/", CalculadoraRTC::tratarEstatico);
+                var contextos = List.of(
+                        s.createContext("/painel/", CalculadoraRTC::tratarPainel),
+                        s.createContext("/api/", CalculadoraRTC::tratarProxy),
+                        s.createContext("/api-simples/", CalculadoraRTC::tratarProxySimples),
+                        s.createContext("/", CalculadoraRTC::tratarEstatico));
+                // Com --rede, quem vem de outro computador precisa do código de acesso (veja AcessoRede)
+                if (rede) for (var c : contextos) c.getFilters().add(new AcessoRede());
                 s.setExecutor(Executors.newFixedThreadPool(16));
                 s.start();
                 if (p != portaWeb) log("A porta " + portaWeb + " estava ocupada; usando " + p + ".");
@@ -1116,11 +1227,13 @@ public class CalculadoraRTC {
                 case "/painel/status" -> responderJson(ex, 200, statusJson());
                 case "/painel/encerrar" -> {
                     if (!"POST".equals(ex.getRequestMethod())) { responderJson(ex, 405, "{\"erro\":\"use POST\"}"); return; }
+                    if (!soDestaMaquina(ex)) return;
                     responderJson(ex, 202, "{\"encerrando\":true}");
                     encerrarEmSeguida();
                 }
                 case "/painel/atualizar" -> {
                     if (!"POST".equals(ex.getRequestMethod())) { responderJson(ex, 405, "{\"erro\":\"use POST\"}"); return; }
+                    if (!soDestaMaquina(ex)) return;
                     if (apiExterna != null) { responderJson(ex, 409, "{\"erro\":\"modo motor externo\"}"); return; }
                     Process m = motor;
                     boolean parado = m == null || !m.isAlive();
@@ -1144,6 +1257,7 @@ public class CalculadoraRTC {
                 case "/painel/ponte/abrir-assistente" -> Ponte.abrirAssistente(ex);
                 case "/painel/ponte/instalar-assistente" -> Ponte.instalarAssistente(ex);
                 case "/painel/log" -> {
+                    if (!soDestaMaquina(ex)) return;
                     Path l = ultimoLog.get();
                     String txt = l == null ? "(sem log ainda)" : ultimasLinhas(l, 200);
                     byte[] b = txt.getBytes(StandardCharsets.UTF_8);

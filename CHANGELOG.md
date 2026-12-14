@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.16.0 — 2026-12-14
+
+- **Código de acesso para usar pela rede.** Com `--rede`, a calculadora não fica mais aberta para qualquer computador da rede: o terminal mostra um código de 6 dígitos, que muda a cada abertura, e quem vem de outro computador o digita uma vez numa página simples antes de usar. Cinco códigos errados seguidos de um mesmo endereço bloqueiam esse endereço por um minuto, e o tempo dobra a cada novo bloqueio. Quem usa o próprio computador continua sem código.
+- **Encerrar, atualizar e ver o registro só no próprio computador**, mesmo com `--rede` e com o código. Antes, qualquer um na rede podia encerrar a calculadora pelo botão da aba Ajuda. Na tela aberta de outro computador, esses botões explicam por que não funcionam.
+- Documentação: o guia de uso, as perguntas frequentes, os pontos de atenção e *Como funciona* explicam o acesso pela rede. A solução de problemas e a comparação *Instalada × portátil* ainda falavam do instalador `.exe`, que virou `.msi` na 1.9.2.
+
 ## 1.15.0 — 2026-12-10
 
 - **Valores legais num lugar só.** As alíquotas e datas que a base oficial ainda não traz (CBS de referência de cada ano, IBS de teste, início e alíquotas sugeridas do Imposto Seletivo) e os tributos de hoje da aba *Antes e depois* (ICMS de cada estado, PIS/Cofins, monofásico) saem do meio do código e vão para `web/parametros.js`. Cada valor tem a fonte e a data em que foi conferido; os que mudam com frequência têm também uma data para nova conferência. Os textos de ajuda que citam esses valores passam a ser montados a partir do arquivo.

@@ -95,11 +95,11 @@ Qual delas vale depende de **quem vende, para quem e com que finalidade**.
 
 **O que fazer.** Troque pelos valores reais antes de tirar conclusões.
 
-## 13. Acesso pela rede não tem senha
+## 13. Acesso pela rede
 
-**O que pode enganar.** Com a opção `--rede`, qualquer computador da rede local consegue abrir a calculadora, e também encerrá-la pelo botão *Encerrar a calculadora*.
+**O que pode enganar.** Com a opção `--rede`, outros computadores da rede local conseguem abrir a calculadora, desde que digitem o código de acesso de 6 dígitos mostrado no terminal. Quem tem o código vê tudo o que a tela mostra, inclusive os itens que digitar ali. O tráfego não é cifrado (é HTTP, sem certificado), então alguém na mesma rede pode ler o que passa.
 
-**O que fazer.** Use `--rede` só em redes de confiança (sua casa, uma VM no seu computador). Sem essa opção, a calculadora só aceita acessos do próprio computador.
+**O que fazer.** Use `--rede` só em redes de confiança (sua casa, uma VM no seu computador) e não passe o código adiante. Encerrar, atualizar e ver o registro já são recusados para quem vem de outro computador. Sem essa opção, a calculadora só aceita acessos do próprio computador.
 
 ## 14. "Antes e depois" é uma estimativa com premissas
 

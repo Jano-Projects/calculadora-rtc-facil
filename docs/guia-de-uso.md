@@ -209,4 +209,6 @@ As alíquotas usadas são as de **referência** para a data da nota, não as da 
 
 ## Acesso pela rede (por exemplo, de fora de uma máquina virtual)
 
-Inicie com `--rede` e acesse `http://IP-DA-MAQUINA:8090` de outro computador. Use só em redes de confiança: não há senha.
+Inicie com `--rede` e acesse `http://IP-DA-MAQUINA:8090` de outro computador. O terminal mostra um **código de acesso** de 6 dígitos (por exemplo, `Código de acesso para os outros computadores da rede: 019 572`); o outro computador pede esse código uma vez e depois abre a calculadora normalmente, até ela ser fechada. O código muda a cada abertura, e quem usa o próprio computador não precisa dele.
+
+Algumas coisas só funcionam no computador em que a calculadora está aberta: **encerrar**, **procurar atualização** e ver o **registro**. Cinco códigos errados seguidos de um mesmo endereço bloqueiam esse endereço por um minuto (o tempo dobra a cada novo bloqueio). Mesmo assim, prefira usar `--rede` em redes de confiança (sua casa, uma VM no seu computador).

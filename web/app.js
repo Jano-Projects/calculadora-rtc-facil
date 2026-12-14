@@ -219,18 +219,25 @@ function atualizarChip(s) {
 }
 
 /** Pede ao gerenciador que procure e instale agora a versão mais recente da calculadora oficial. */
+const SO_NESTE_COMPUTADOR = "Esta tela foi aberta de outro computador da rede. Encerrar e atualizar a calculadora só funcionam no computador em que ela está aberta.";
+
 /** Botão "Encerrar a calculadora" (aba Ajuda): desliga o painel e o motor oficial neste computador. */
 let encerrada = false;
 async function encerrarCalculadora() {
   if (!confirm("Encerrar a calculadora? Os itens continuam guardados neste navegador. Para usar de novo, abra pelo ícone.")) return;
+  try {
+    const r = await fetch("/painel/encerrar", { method: "POST" });
+    // Acessada de outro computador (--rede): só quem está no computador da calculadora pode encerrá-la.
+    if (r.status === 403) { alert(SO_NESTE_COMPUTADOR); return; }
+  } catch { /* já estava encerrando */ }
   encerrada = true;
-  try { await fetch("/painel/encerrar", { method: "POST" }); } catch { /* já estava encerrando */ }
   mostrarPreparo({ estado: "ok", mensagem: "A calculadora foi encerrada. Pode fechar esta aba." });
   $("#preparo h1").textContent = "Calculadora encerrada";
 }
 
 async function pedirAtualizacao() {
   const r = await fetch("/painel/atualizar", { method: "POST" });
+  if (r.status === 403) { alert(SO_NESTE_COMPUTADOR); return; }
   if (r.status === 409) alert("A atualização automática está desligada (o painel foi iniciado com --sem-atualizacao, --versao ou --api-externa).");
   setTimeout(acompanharPainel, 1000);
 }

@@ -15,7 +15,7 @@ O registro técnico está em **Ajuda → Ver registro técnico** e nos arquivos 
 - Se a calculadora já estava aberta, o ícone só abre outra aba nela. Se o navegador não abriu, acesse `http://localhost:8090`.
 
 ### O instalador do Windows mostra "O Windows protegeu o computador"
-O instalador não tem assinatura digital paga, então o SmartScreen avisa que o editor é desconhecido. Clique em **Mais informações → Executar assim mesmo**. Para conferir que o arquivo é o publicado, compare a soma SHA-256 dele (`Get-FileHash CalculadoraRTC-*.exe` no PowerShell) com a do `SHA256SUMS.txt` da release.
+O instalador não tem assinatura digital paga, então o SmartScreen avisa que o editor é desconhecido. Clique em **Mais informações → Executar assim mesmo**. Para conferir que o arquivo é o publicado, compare a soma SHA-256 dele (`Get-FileHash CalculadoraRTC-*.msi` no PowerShell) com a do `SHA256SUMS.txt` da release.
 
 ### A calculadora continua rodando depois que fechei o navegador
 Na versão instalada, ela se encerra sozinha 20 minutos depois que a última aba é fechada. Para encerrar na hora, use o atalho *Encerrar a Calculadora RTC* do menu. Na versão portátil, feche a janela do terminal.

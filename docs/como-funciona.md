@@ -56,7 +56,7 @@ Toda conta de CBS, IBS e Imposto Seletivo é da calculadora oficial. A tela acre
 - **Uma só lógica para todos os sistemas.** Toda a inteligência (descobrir versões, baixar, compilar, subir, trocar) está em Java, que roda igual no Windows e no Linux. Os scripts só cuidam do Java portátil.
 - **Nada a instalar no sistema.** O JDK fica em `dados/jdk`. Não é preciso `sudo`/administrador, `apt`/`dnf`, Git nem Docker.
 - **Front e API na mesma origem.** O painel repassa `/api/**` para o motor, então o navegador não esbarra em CORS e a porta do motor fica escondida. O Swagger oficial continua acessível em `/api/swagger-ui.html`.
-- **Só aceita conexões do próprio computador** (`127.0.0.1`), a não ser que você use `--rede`.
+- **Só aceita conexões do próprio computador** (`127.0.0.1`), a não ser que você use `--rede`. Com `--rede`, quem vem de outro computador passa pela página `/acesso` e digita o código de 6 dígitos mostrado no terminal; acertando, recebe um cookie (`HttpOnly`, `SameSite=Strict`) com um segredo aleatório de 256 bits, válido até a calculadora fechar. Cinco erros seguidos bloqueiam o endereço por 1 minuto, dobrando a cada bloqueio (até 1 hora). `/painel/encerrar`, `/painel/atualizar` e `/painel/log` atendem só a própria máquina (classe `AcessoRede` e `soDestaMaquina` em `CalculadoraRTC.java`).
 
 ## Atualização do motor
 

@@ -74,7 +74,7 @@ Não. Os cálculos rodam no seu computador. A internet só é usada para baixar 
 O Java portátil é renovado a cada 90 dias, para receber as correções de segurança. Isso acontece ao abrir, leva alguns minutos (~200 MB) e não muda nada nos cálculos. Se não houver internet, a cópia atual continua em uso. Veja a [política de segurança](../SECURITY.md).
 
 ### Posso usar de outro computador (por exemplo, fora da máquina virtual)?
-Sim: inicie com `--rede` e acesse `http://IP-DA-MÁQUINA:8090`. Não há senha, então use só em redes de confiança.
+Sim: inicie com `--rede` e acesse `http://IP-DA-MÁQUINA:8090`. O outro computador pede o código de acesso de 6 dígitos que aparece no terminal. Encerrar e atualizar continuam só no computador da calculadora. Veja [Acesso pela rede](guia-de-uso.md#acesso-pela-rede-por-exemplo-de-fora-de-uma-máquina-virtual).
 
 ### Como volto para uma versão anterior da calculadora oficial?
 Inicie com `--versao` e a versão desejada, por exemplo `--versao 1.7.2` para voltar da 1.7.3. A ferramenta mantém instaladas a versão em uso e a anterior. Se você pedir outra, ela é baixada e compilada.
