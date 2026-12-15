@@ -212,8 +212,9 @@ async function basesOficiais(n) {
   }));
 }
 
-/** Monta a operação para a calculadora oficial a partir da nota e das bases oficiais. */
-function operacaoDaNfe(n, aliq, bases) {
+/** Monta a operação para a calculadora oficial a partir da nota e das bases oficiais. O local da operação vem da
+ *  tela (a nota aberta) ou, no lote, da própria nota. */
+function operacaoDaNfe(n, aliq, bases, local = localDaTela(n)) {
   const c = n.cab, ano = anoDe(c.dhEmi);
   const itens = n.itens.map((x, k) => {
     const item = { numero: k + 1, ncm: x.ncm, cst: x.ibscbs?.cst || "000", cClassTrib: x.ibscbs?.cClassTrib || "000001" };
@@ -232,8 +233,9 @@ function operacaoDaNfe(n, aliq, bases) {
     return item;
   });
   return { id: "conferencia-" + (c.chave || Date.now()), versao: "1.0.0", dhFatoGerador: c.dhEmi, tpDoc: c.modelo,
-    municipio: Number($("#op-mun").value || c.local.mun), uf: $("#op-uf").value || c.local.uf, itens };
+    municipio: Number(local.mun), uf: local.uf, itens };
 }
+const localDaTela = (n) => ({ uf: $("#op-uf").value || n.cab.local.uf, mun: $("#op-mun").value || n.cab.local.mun });
 
 /** Diferença que ainda conta como arredondamento: até 1 centavo. O limite fica entre 0,01 e 0,02 porque contas
  *  com números de ponto flutuante dão, por exemplo, 0,13 − 0,12 = 0,010000000000000009; com 0,009 (valor antigo)
@@ -242,13 +244,16 @@ function operacaoDaNfe(n, aliq, bases) {
  *  antes de arredondar. */
 const TOLERANCIA = 0.015;
 
+/** A nota é conferida pela calculadora do Simples? (emitente do Simples, salvo quem recolhe CBS e IBS por fora em 2027+) */
+const peloSimples = (n, em) => ehSimples(n.cab) && (anoDe(n.cab.dhEmi) < ANO_ALIQ_OBRIGATORIA || n.cab.emitente.crt === "4" || em.opcao !== "fora");
+
 /** Conferência: (1) pede à calculadora oficial a base de cada item com os componentes da nota; (2) calcula a nota
  *  com essas bases; (3) compara base, CBS, IBS, IS e classificação, item a item, com o que a nota destacou. */
 async function conferirNfe() {
   const st = $("#nfe-status"), n = estado.nfe;
   st.className = "calc-status erro";
   if (!n) { st.textContent = "Abra o XML de uma nota primeiro."; return; }
-  if (ehSimples(n.cab) && (anoDe(n.cab.dhEmi) < ANO_ALIQ_OBRIGATORIA || n.cab.emitente.crt === "4" || emitente().opcao !== "fora")) {
+  if (peloSimples(n, emitente())) {
     return conferirNfeSimples(n);
   }
   let aliq = null;
@@ -260,34 +265,8 @@ async function conferirNfe() {
   trabalhando(st, true);
   $("#btn-conferir").disabled = true;
   try {
-    const bases = await basesOficiais(n);
-    const operacao = operacaoDaNfe(n, aliq, bases);
-    const r = await api("/observabilidade/regime-geral", { method: "POST", body: JSON.stringify(operacao) });
-    const porItem = new Map((r.corpo.objetos || []).map((o) => [o.nObj, o]));
-    const linhas = n.itens.map((x, k) => {
-      const o = porItem.get(k + 1) || {};
-      const g = o.tribCalc?.IBSCBS?.gIBSCBS || {};
-      const of = {
-        vBC: num(g.vBC), vCBS: num(g.gCBS?.vCBS), vIBS: num(g.vIBS ?? (n2(g.gIBSUF?.vIBSUF) + n2(g.gIBSMun?.vIBSMun))),
-        pCBS: g.gCBS ? (g.gCBS.gRed ? num(g.gCBS.gRed.pAliqEfet) : num(g.gCBS.pCBS)) : null,
-        vIS: o.tribCalc?.IS ? num(o.tribCalc.IS.vIS) : null,
-      };
-      const nota = x.ibscbs ? { vBC: x.ibscbs.vBC, vCBS: x.ibscbs.vCBS, vIBS: x.ibscbs.vIBS, pCBS: x.ibscbs.pCBS } : null;
-      const erros = o.erros || [];
-      const div = [];
-      if (!erros.length && nota) {
-        const cmp = (rot, a, b) => { if (a !== null && b !== null && Math.abs(a - b) > TOLERANCIA) div.push(`${rot}: nota ${brl(a)}, oficial ${brl(b)}`); };
-        cmp("Base", nota.vBC, of.vBC);
-        cmp("CBS", nota.vCBS, of.vCBS);
-        cmp("IBS", nota.vIBS, of.vIBS);
-        if (x.is && of.vIS !== null) cmp("Imposto Seletivo", x.is.vIS, of.vIS);
-        if (x.ibscbs.cClassTrib && o.tribCalc?.IBSCBS?.cClassTrib && x.ibscbs.cClassTrib !== o.tribCalc.IBSCBS.cClassTrib) div.push(`Classificação: nota ${x.ibscbs.cClassTrib}, oficial ${o.tribCalc.IBSCBS.cClassTrib}`);
-      }
-      const situacao = erros.length ? "erro" : !nota ? "sem-destaque" : div.length ? "diverge" : "confere";
-      return { k: k + 1, x, nota, of, erros, div, situacao, avisos: bases[k].avisos };
-    });
-    estado.nfeConferencia = { linhas, enviado: operacao, recebido: r.corpo, aliq, em: new Date().toISOString() };
-    estado.ultimoCalculo = { enviado: operacao, recebido: r.corpo };
+    estado.nfeConferencia = await conferenciaRegular(n, aliq);
+    estado.ultimoCalculo = { enviado: estado.nfeConferencia.enviado, recebido: estado.nfeConferencia.recebido };
     renderizarConferencia(estado.nfeConferencia);
     st.textContent = "";
     salvar();
@@ -297,6 +276,38 @@ async function conferirNfe() {
     trabalhando(st, false);
     $("#btn-conferir").disabled = false;
   }
+}
+
+/** Confere uma nota do regime regular sem mexer na tela: (1) pede à calculadora oficial a base de cada item com os
+ *  componentes da nota; (2) calcula a nota com essas bases; (3) compara base, CBS, IBS, IS e classificação. */
+async function conferenciaRegular(n, aliq, local = localDaTela(n)) {
+  const bases = await basesOficiais(n);
+  const operacao = operacaoDaNfe(n, aliq, bases, local);
+  const r = await api("/observabilidade/regime-geral", { method: "POST", body: JSON.stringify(operacao) });
+  const porItem = new Map((r.corpo.objetos || []).map((o) => [o.nObj, o]));
+  const linhas = n.itens.map((x, k) => {
+    const o = porItem.get(k + 1) || {};
+    const g = o.tribCalc?.IBSCBS?.gIBSCBS || {};
+    const of = {
+      vBC: num(g.vBC), vCBS: num(g.gCBS?.vCBS), vIBS: num(g.vIBS ?? (n2(g.gIBSUF?.vIBSUF) + n2(g.gIBSMun?.vIBSMun))),
+      pCBS: g.gCBS ? (g.gCBS.gRed ? num(g.gCBS.gRed.pAliqEfet) : num(g.gCBS.pCBS)) : null,
+      vIS: o.tribCalc?.IS ? num(o.tribCalc.IS.vIS) : null,
+    };
+    const nota = x.ibscbs ? { vBC: x.ibscbs.vBC, vCBS: x.ibscbs.vCBS, vIBS: x.ibscbs.vIBS, pCBS: x.ibscbs.pCBS } : null;
+    const erros = o.erros || [];
+    const div = [];
+    if (!erros.length && nota) {
+      const cmp = (rot, a, b) => { if (a !== null && b !== null && Math.abs(a - b) > TOLERANCIA) div.push(`${rot}: nota ${brl(a)}, oficial ${brl(b)}`); };
+      cmp("Base", nota.vBC, of.vBC);
+      cmp("CBS", nota.vCBS, of.vCBS);
+      cmp("IBS", nota.vIBS, of.vIBS);
+      if (x.is && of.vIS !== null) cmp("Imposto Seletivo", x.is.vIS, of.vIS);
+      if (x.ibscbs.cClassTrib && o.tribCalc?.IBSCBS?.cClassTrib && x.ibscbs.cClassTrib !== o.tribCalc.IBSCBS.cClassTrib) div.push(`Classificação: nota ${x.ibscbs.cClassTrib}, oficial ${o.tribCalc.IBSCBS.cClassTrib}`);
+    }
+    const situacao = erros.length ? "erro" : !nota ? "sem-destaque" : div.length ? "diverge" : "confere";
+    return { k: k + 1, x, nota, of, erros, div, situacao, avisos: bases[k].avisos };
+  });
+  return { linhas, enviado: operacao, recebido: r.corpo, aliq, em: new Date().toISOString() };
 }
 
 // Situação de cada item na conferência → texto do selo
@@ -359,11 +370,11 @@ function renderizarConferencia({ linhas, simples }) {
 /* ---------------------------------------------------------------- notas de emitente do Simples Nacional */
 
 /** Texto do resumo da nota quando o emitente é do Simples (CRT 1, 2 ou 4). */
-function avisoSimplesNfe(c, d) {
+function avisoSimplesNfe(c, d, em = emitente()) {
   const crt = c.emitente.crt, ano = anoDe(d);
   if (crt === "4") return "<strong>Emitente MEI.</strong> O MEI paga valor fixo mensal (DAS-MEI) e fica fora do cálculo da CBS e do IBS por nota. Não há o que conferir.";
   if (ano < ANO_ALIQ_OBRIGATORIA) return `<strong>Emitente do Simples Nacional.</strong> Em ${ano}, o Simples não destaca a CBS e o IBS de teste (LC 214/2025, art. 348, III, "c"). Os itens foram levados para as outras abas com o regime do Simples.`;
-  if (emitente().opcao === "fora") return "<strong>Emitente do Simples que recolhe CBS e IBS por fora</strong> (pelo regime regular): a nota destaca CBS e IBS no grupo IBSCBS, conferidos pela calculadora oficial do regime regular.";
+  if (em.opcao === "fora") return "<strong>Emitente do Simples que recolhe CBS e IBS por fora</strong> (pelo regime regular): a nota destaca CBS e IBS no grupo IBSCBS, conferidos pela calculadora oficial do regime regular.";
   return `<strong>Emitente do Simples Nacional${crt === "2" ? " acima do sublimite (CRT 2)" : ""}.</strong> Dentro do DAS, a CBS${crt === "2" ? "" : " e o IBS"} do Simples não vão no grupo IBSCBS da nota: vão no Evento de Tributação do Simples Nacional (tpEvento 412140, NT 2026.005), com as alíquotas efetivas do PGDAS.
     A conferência calcula esses valores pela calculadora oficial do Simples, com a receita e a atividade do painel Quem emite a nota (aba Calcular nota).${crt === "2" ? " O IBS, acima do sublimite, é do regime regular e vai no grupo IBSCBS: esse é conferido." : ""}`;
 }
@@ -372,75 +383,17 @@ function avisoSimplesNfe(c, d) {
  *  calculadora oficial do Simples (rota não assistida, com o CRT e o modelo da própria nota) o que vai no evento.
  *  Acima do sublimite (CRT 2), o IBS destacado no grupo IBSCBS é conferido pela calculadora do regime regular. */
 async function conferirNfeSimples(n) {
-  const st = $("#nfe-status"), c = n.cab, d = c.dhEmi.slice(0, 10), crt = c.emitente.crt;
-  const em = emitente();
+  const st = $("#nfe-status");
   st.className = "calc-status"; st.textContent = "Conferindo...";
   trabalhando(st, true);
   $("#btn-conferir").disabled = true;
   try {
-    let linhas, enviado = null, recebido = null;
-    if (anoDe(d) < ANO_ALIQ_OBRIGATORIA || crt === "4") {
-      linhas = n.itens.map((x, k) => {
-        const nota = x.ibscbs ? { vBC: x.ibscbs.vBC, vCBS: x.ibscbs.vCBS, vIBS: x.ibscbs.vIBS, pCBS: x.ibscbs.pCBS } : null;
-        const destacou = nota && ((nota.vCBS || 0) > 0 || (nota.vIBS || 0) > 0);
-        return { k: k + 1, x, nota, of: { vBC: null, vCBS: 0, vIBS: 0, pCBS: 0, vIS: null }, erros: [], avisos: [],
-          div: destacou ? [crt === "4" ? "MEI não destaca CBS e IBS" : "Em 2026 o Simples não destaca CBS e IBS de teste"] : [],
-          situacao: destacou ? "diverge" : "nao-se-aplica" };
-      });
-    } else {
-      // valores do Simples (evento), pela calculadora do Simples
-      const corpo = { id: "conferencia-sn-" + (c.chave || Date.now()), versao: "3.0.0", data: d, tpDoc: String(c.modelo), CRT: crt,
-        aliquotasEfetivas: aliquotasEfetivasSN(d, em),
-        itens: n.itens.map((x, k) => {
-          const p = x.comp;
-          const base = (p.vProd || 0) + (p.vFrete || 0) + (p.vSeg || 0) + (p.vOutro || 0) - (p.vDesc || 0); // sem o IS (leiaute do evento)
-          return { numero: k + 1, cAtivSN: em.ativProd, cClassTrib: x.ibscbs?.cClassTrib || "000001", ncm: x.ncm,
-            baseCalculo: base.toFixed(2), valorImpostoSeletivo: Number(x.is?.vIS || 0).toFixed(2) };
-        }) };
-      let resp, estimado = false;
-      try {
-        resp = (await api("", { caminhoCompleto: `${API_SN}/observabilidade/simples-nacional/nao-assistido`, method: "POST", body: JSON.stringify(corpo) })).corpo;
-      } catch (e) {
-        if (e.status && e.status !== 502 && e.status !== 503) throw e;
-        resp = estimarSimples({ corpo }, em, d); estimado = true;
-      }
-      enviado = corpo; recebido = resp;
-      // acima do sublimite: IBS do regime regular, destacado no grupo IBSCBS da nota
-      let ibsRegular = null;
-      if (crt === "2") {
-        const aliq = aliquotasDoLado("nfe");
-        if (aliq.cbs === null || aliq.ibsEstadual === null || aliq.ibsMunicipal === null) throw new Error("Preencha as alíquotas de CBS e IBS (o IBS acima do sublimite é do regime regular).");
-        const bases = await basesOficiais(n);
-        const op = operacaoDaNfe(n, aliq, bases);
-        const r = await api("/observabilidade/regime-geral", { method: "POST", body: JSON.stringify(op) });
-        ibsRegular = new Map((r.corpo.objetos || []).map((o) => { const g = o.tribCalc?.IBSCBS?.gIBSCBS || {};
-          return [o.nObj, num(g.vIBS ?? (n2(g.gIBSUF?.vIBSUF) + n2(g.gIBSMun?.vIBSMun)))]; }));
-        enviado = { simples: corpo, regimeRegular: op }; recebido = { simples: resp, regimeRegular: r.corpo };
-      }
-      const porItem = new Map((resp.objetos || []).map((o) => [o.nObj, o]));
-      linhas = n.itens.map((x, k) => {
-        const o = porItem.get(k + 1) || {}, t = o.tribCalc || {};
-        const of = { vBC: num(t.vBC), vCBS: num(t.vCBSSN), vIBS: crt === "2" ? ibsRegular.get(k + 1) ?? null : num(t.vIBSSN), pCBS: num(t.pCBSSN),
-          vIS: t.IS ? num(t.IS.valor) : null };
-        const erros = o.erros || [];
-        const div = [];
-        let nota = null;
-        if (crt === "2" && x.ibscbs) {
-          nota = { vBC: null, vCBS: null, vIBS: x.ibscbs.vIBS, pCBS: null };
-          if (of.vIBS !== null && nota.vIBS !== null && Math.abs(nota.vIBS - of.vIBS) > TOLERANCIA) div.push(`IBS: nota ${brl(nota.vIBS)}, oficial ${brl(of.vIBS)}`);
-        }
-        if (o.motivoEstado?.descricao) div.push(o.motivoEstado.descricao);
-        const situacao = erros.length ? "erro" : o.estadoItem === "NAO_CALCULADO" ? "nao-se-aplica" : nota ? (div.length ? "diverge" : "confere") : "evento";
-        return { k: k + 1, x, nota, of, erros, div, situacao, avisos: [] };
-      });
-      if (estimado) st.textContent = "O motor do Simples Nacional não respondeu: valores estimados pelas tabelas da lei.";
-    }
-    const simples = anoDe(d) < ANO_ALIQ_OBRIGATORIA || crt === "4" ? avisoSimplesNfe(c, d)
-      : `Valores do Simples para o evento de tributação: alíquota efetiva da CBS de ${pct(linhas[0]?.of.pCBS ?? 0, 4)} sobre a receita de cada item (${esc(textoEmitente(em))}). Confira a receita dos últimos 12 meses e a atividade no painel Quem emite a nota.`;
-    estado.nfeConferencia = { linhas, simples, enviado, recebido, em: new Date().toISOString() };
-    estado.ultimoCalculo = { enviado, recebido };
-    renderizarConferencia(estado.nfeConferencia);
-    if (!st.textContent.startsWith("O motor")) st.textContent = "";
+    const aliq = n.cab.emitente.crt === "2" && anoDe(n.cab.dhEmi) >= ANO_ALIQ_OBRIGATORIA ? aliquotasDoLado("nfe") : null;
+    const c = await conferenciaSimples(n, emitente(), aliq);
+    estado.nfeConferencia = c;
+    estado.ultimoCalculo = { enviado: c.enviado, recebido: c.recebido };
+    renderizarConferencia(c);
+    st.textContent = c.estimado ? "O motor do Simples Nacional não respondeu: valores estimados pelas tabelas da lei." : "";
     salvar();
   } catch (e) {
     st.className = "calc-status erro"; st.textContent = e.message;
@@ -450,18 +403,81 @@ async function conferirNfeSimples(n) {
   }
 }
 
+/** Confere uma nota de emitente do Simples sem mexer na tela, com o emitente (receita, atividade) informado.
+ *  aliq: alíquotas do regime regular, só para o IBS acima do sublimite (CRT 2) de 2027 em diante. */
+async function conferenciaSimples(n, em, aliq, local = localDaTela(n)) {
+  const c = n.cab, d = c.dhEmi.slice(0, 10), crt = c.emitente.crt;
+  let linhas, enviado = null, recebido = null, estimado = false;
+  if (anoDe(d) < ANO_ALIQ_OBRIGATORIA || crt === "4") {
+    linhas = n.itens.map((x, k) => {
+      const nota = x.ibscbs ? { vBC: x.ibscbs.vBC, vCBS: x.ibscbs.vCBS, vIBS: x.ibscbs.vIBS, pCBS: x.ibscbs.pCBS } : null;
+      const destacou = nota && ((nota.vCBS || 0) > 0 || (nota.vIBS || 0) > 0);
+      return { k: k + 1, x, nota, of: { vBC: null, vCBS: 0, vIBS: 0, pCBS: 0, vIS: null }, erros: [], avisos: [],
+        div: destacou ? [crt === "4" ? "MEI não destaca CBS e IBS" : "Em 2026 o Simples não destaca CBS e IBS de teste"] : [],
+        situacao: destacou ? "diverge" : "nao-se-aplica" };
+    });
+  } else {
+    // valores do Simples (evento), pela calculadora do Simples
+    const corpo = { id: "conferencia-sn-" + (c.chave || Date.now()), versao: "3.0.0", data: d, tpDoc: String(c.modelo), CRT: crt,
+      aliquotasEfetivas: aliquotasEfetivasSN(d, em),
+      itens: n.itens.map((x, k) => {
+        const p = x.comp;
+        const base = (p.vProd || 0) + (p.vFrete || 0) + (p.vSeg || 0) + (p.vOutro || 0) - (p.vDesc || 0); // sem o IS (leiaute do evento)
+        return { numero: k + 1, cAtivSN: em.ativProd, cClassTrib: x.ibscbs?.cClassTrib || "000001", ncm: x.ncm,
+          baseCalculo: base.toFixed(2), valorImpostoSeletivo: Number(x.is?.vIS || 0).toFixed(2) };
+      }) };
+    let resp;
+    try {
+      resp = (await api("", { caminhoCompleto: `${API_SN}/observabilidade/simples-nacional/nao-assistido`, method: "POST", body: JSON.stringify(corpo) })).corpo;
+    } catch (e) {
+      if (e.status && e.status !== 502 && e.status !== 503) throw e;
+      resp = estimarSimples({ corpo }, em, d); estimado = true;
+    }
+    enviado = corpo; recebido = resp;
+    // acima do sublimite: IBS do regime regular, destacado no grupo IBSCBS da nota
+    let ibsRegular = null;
+    if (crt === "2") {
+      if (!aliq || aliq.cbs === null || aliq.ibsEstadual === null || aliq.ibsMunicipal === null) throw new Error("Preencha as alíquotas de CBS e IBS (o IBS acima do sublimite é do regime regular).");
+      const bases = await basesOficiais(n);
+      const op = operacaoDaNfe(n, aliq, bases, local);
+      const r = await api("/observabilidade/regime-geral", { method: "POST", body: JSON.stringify(op) });
+      ibsRegular = new Map((r.corpo.objetos || []).map((o) => { const g = o.tribCalc?.IBSCBS?.gIBSCBS || {};
+        return [o.nObj, num(g.vIBS ?? (n2(g.gIBSUF?.vIBSUF) + n2(g.gIBSMun?.vIBSMun)))]; }));
+      enviado = { simples: corpo, regimeRegular: op }; recebido = { simples: resp, regimeRegular: r.corpo };
+    }
+    const porItem = new Map((resp.objetos || []).map((o) => [o.nObj, o]));
+    linhas = n.itens.map((x, k) => {
+      const o = porItem.get(k + 1) || {}, t = o.tribCalc || {};
+      const of = { vBC: num(t.vBC), vCBS: num(t.vCBSSN), vIBS: crt === "2" ? ibsRegular.get(k + 1) ?? null : num(t.vIBSSN), pCBS: num(t.pCBSSN),
+        vIS: t.IS ? num(t.IS.valor) : null };
+      const erros = o.erros || [];
+      const div = [];
+      let nota = null;
+      if (crt === "2" && x.ibscbs) {
+        nota = { vBC: null, vCBS: null, vIBS: x.ibscbs.vIBS, pCBS: null };
+        if (of.vIBS !== null && nota.vIBS !== null && Math.abs(nota.vIBS - of.vIBS) > TOLERANCIA) div.push(`IBS: nota ${brl(nota.vIBS)}, oficial ${brl(of.vIBS)}`);
+      }
+      if (o.motivoEstado?.descricao) div.push(o.motivoEstado.descricao);
+      const situacao = erros.length ? "erro" : o.estadoItem === "NAO_CALCULADO" ? "nao-se-aplica" : nota ? (div.length ? "diverge" : "confere") : "evento";
+      return { k: k + 1, x, nota, of, erros, div, situacao, avisos: [] };
+    });
+  }
+  const simples = anoDe(d) < ANO_ALIQ_OBRIGATORIA || crt === "4" ? avisoSimplesNfe(c, d, em)
+    : `Valores do Simples para o evento de tributação: alíquota efetiva da CBS de ${pct(linhas[0]?.of.pCBS ?? 0, 4)} sobre a receita de cada item (${esc(textoEmitente(em))}). Confira a receita dos últimos 12 meses e a atividade no painel Quem emite a nota.`;
+  return { linhas, simples, enviado, recebido, estimado, em: new Date().toISOString() };
+}
+
 /** Exporta a conferência em CSV (separador ;, vírgula decimal). */
 function exportarConferenciaCsv() {
   const c = estado.nfeConferencia;
   if (!c) return;
-  const f = (v) => (v === null || v === undefined ? "" : String(v).replace(".", ","));
-  const linhas = [["item", "descricao", "ncm", "cClassTrib", "base_nota", "base_oficial", "cbs_nota", "cbs_oficial", "ibs_nota", "ibs_oficial", "is_nota", "is_oficial", "situacao", "detalhes"].join(";")];
+  const linhas = [["item", "descricao", "ncm", "cClassTrib", "base_nota", "base_oficial", "cbs_nota", "cbs_oficial", "ibs_nota", "ibs_oficial", "is_nota", "is_oficial", "situacao", "detalhes"]];
   for (const l of c.linhas) {
-    linhas.push([l.k, `"${l.x.xProd.replace(/"/g, "'")}"`, l.x.ncm, l.x.ibscbs?.cClassTrib || "", f(l.nota?.vBC), f(l.of.vBC), f(l.nota?.vCBS), f(l.of.vCBS),
-      f(l.nota?.vIBS), f(l.of.vIBS), f(l.x.is?.vIS), f(l.of.vIS), NOME_SITUACAO[l.situacao],
-      `"${[...l.erros.map((e) => `${e.code || ""} ${e.detail || e.title || ""}`), ...l.div].join(" | ").replace(/"/g, "'")}"`].join(";"));
+    linhas.push([l.k, l.x.xProd, l.x.ncm, l.x.ibscbs?.cClassTrib || "", csvNum(l.nota?.vBC), csvNum(l.of.vBC), csvNum(l.nota?.vCBS), csvNum(l.of.vCBS),
+      csvNum(l.nota?.vIBS), csvNum(l.of.vIBS), csvNum(l.x.is?.vIS), csvNum(l.of.vIS), NOME_SITUACAO[l.situacao],
+      [...l.erros.map((e) => `${e.code || ""} ${e.detail || e.title || ""}`.trim()), ...l.div].join(" | ")]);
   }
-  baixarArquivo(`conferencia-nfe-${estado.nfe.cab.numero || "nota"}.csv`, "﻿" + linhas.join("\r\n"), "text/csv");
+  baixarCsv(`conferencia-nfe-${estado.nfe.cab.numero || "nota"}.csv`, linhas);
 }
 
 /** Abre o XML escolhido no botão da aba Conferir NF-e. */
@@ -476,6 +492,227 @@ async function abrirArquivoNfe(arquivo) {
   }
 }
 
+/* ====================================================================== várias notas de uma vez (lote) */
+/* Abre vários XMLs (ou um .zip com eles), confere cada nota com a calculadora oficial e mostra um resumo: quantas
+ * conferem, quantas divergem e os totais de cada uma. Cada nota usa a própria data e o próprio local e, de 2027 em
+ * diante, as alíquotas de referência da base oficial (e não alíquotas digitadas). O lote não é salvo no navegador:
+ * as notas são de terceiros e podem ser muitas. */
+const LIMITE_LOTE = 500;
+const PARALELO_LOTE = 3; // notas conferidas ao mesmo tempo (o motor roda no próprio computador)
+
+/** Lê os arquivos de um .zip (só os .xml), com o que o próprio navegador oferece (DecompressionStream). */
+async function xmlsDoZip(arquivo) {
+  const buf = new Uint8Array(await arquivo.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let fim = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { fim = i; break; }
+  if (fim < 0) throw new Error(`${arquivo.name}: não é um .zip válido.`);
+  const total = dv.getUint16(fim + 10, true);
+  let p = dv.getUint32(fim + 16, true);
+  const saida = [];
+  for (let k = 0; k < total; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error(`${arquivo.name}: o índice do .zip está corrompido.`);
+    const flags = dv.getUint16(p + 8, true), metodo = dv.getUint16(p + 10, true), tamanho = dv.getUint32(p + 20, true);
+    const lNome = dv.getUint16(p + 28, true), lExtra = dv.getUint16(p + 30, true), lComent = dv.getUint16(p + 32, true);
+    const inicioLocal = dv.getUint32(p + 42, true);
+    const nome = new TextDecoder(flags & 0x800 ? "utf-8" : "windows-1252").decode(buf.subarray(p + 46, p + 46 + lNome));
+    p += 46 + lNome + lExtra + lComent;
+    if (nome.endsWith("/") || !/\.xml$/i.test(nome)) continue;
+    const rotulo = `${arquivo.name} › ${nome}`;
+    if (flags & 1) { saida.push({ nome: rotulo, erro: "arquivo protegido por senha dentro do .zip" }); continue; }
+    const ini = inicioLocal + 30 + dv.getUint16(inicioLocal + 26, true) + dv.getUint16(inicioLocal + 28, true);
+    const dados = buf.subarray(ini, ini + tamanho);
+    try {
+      let bytes;
+      if (metodo === 0) bytes = dados;
+      else if (metodo === 8) bytes = new Uint8Array(await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+      else throw new Error(`compressão ${metodo} não suportada`);
+      saida.push({ nome: rotulo, texto: new TextDecoder("utf-8").decode(bytes) });
+    } catch (e) {
+      saida.push({ nome: rotulo, erro: e.message });
+    }
+  }
+  return saida;
+}
+
+/** Junta os XMLs escolhidos (soltos ou dentro de .zip) numa lista { nome, texto | erro }. */
+async function arquivosDoLote(arquivos) {
+  const lista = [];
+  for (const a of arquivos) {
+    if (/\.zip$/i.test(a.name)) lista.push(...await xmlsDoZip(a));
+    else lista.push({ nome: a.name, texto: await a.text() });
+  }
+  return lista;
+}
+
+// Gravidade de cada situação: a nota fica com a pior situação entre os seus itens
+const ORDEM_SITUACAO = ["erro", "diverge", "sem-destaque", "confere", "evento", "nao-se-aplica"];
+const situacaoDaNota = (linhas) => ORDEM_SITUACAO.find((s) => linhas.some((l) => l.situacao === s)) || "nao-se-aplica";
+
+/** Confere uma nota do lote com a data, o local e o emitente da própria nota (o painel da tela não muda). */
+async function conferirNotaDoLote(n) {
+  const em = { ...emitente(), ...emitenteDaNfe(n) };
+  const d = n.cab.dhEmi.slice(0, 10), local = { uf: n.cab.local.uf, mun: n.cab.local.mun };
+  const simples = peloSimples(n, em);
+  let aliq = null;
+  if (anoDe(d) >= ANO_ALIQ_OBRIGATORIA && (!simples || n.cab.emitente.crt === "2")) {
+    aliq = await aliquotasReferencia(d, local.uf, local.mun);
+    if (aliq.cbs === null || aliq.ibsEstadual === null || aliq.ibsMunicipal === null)
+      throw new Error(`a base oficial não tem alíquotas de referência para ${fmtData(d)} em ${local.uf}`);
+  }
+  return simples ? conferenciaSimples(n, em, aliq, local) : conferenciaRegular(n, aliq, local);
+}
+
+/** Abre e confere todas as notas escolhidas, algumas ao mesmo tempo, com o andamento no status. */
+async function conferirLote(arquivos) {
+  const st = $("#nfe-status");
+  st.className = "calc-status"; st.textContent = "Lendo os arquivos...";
+  let lista;
+  try {
+    lista = await arquivosDoLote(arquivos);
+  } catch (e) {
+    st.className = "calc-status erro"; st.textContent = e.message; return;
+  }
+  if (!lista.length) { st.className = "calc-status erro"; st.textContent = "Nenhum XML encontrado nos arquivos escolhidos."; return; }
+  if (lista.length > LIMITE_LOTE) { st.className = "calc-status erro"; st.textContent = `São ${lista.length} arquivos: confira até ${LIMITE_LOTE} de cada vez.`; return; }
+  const chaves = new Set();
+  const notas = lista.map(({ nome, texto, erro }) => {
+    if (erro) return { arquivo: nome, erro };
+    try {
+      const n = lerNfe(texto);
+      if (n.cab.chave && chaves.has(n.cab.chave)) return { arquivo: nome, n, erro: "nota repetida no lote (mesma chave de acesso)", repetida: true };
+      if (n.cab.chave) chaves.add(n.cab.chave);
+      return { arquivo: nome, xml: texto, n };
+    } catch (e) {
+      return { arquivo: nome, erro: "não é uma NF-e ou NFC-e: " + e.message };
+    }
+  });
+  estado.lote = { notas, em: new Date().toISOString() };
+  renderizarLote();
+  const fila = notas.filter((x) => x.n && !x.erro);
+  let feitas = 0;
+  trabalhando(st, true);
+  $("#btn-conferir").disabled = true;
+  try {
+    const proxima = async () => {
+      for (let item = fila.shift(); item; item = fila.shift()) {
+        try {
+          item.res = await conferirNotaDoLote(item.n);
+          item.situacao = situacaoDaNota(item.res.linhas);
+        } catch (e) {
+          item.erro = e.message;
+        }
+        feitas++;
+        st.textContent = `Conferindo as notas: ${feitas} de ${notas.length}...`;
+        renderizarLote();
+      }
+    };
+    await Promise.all(Array.from({ length: PARALELO_LOTE }, proxima));
+    const comErro = notas.filter((x) => x.erro).length;
+    st.textContent = `${notas.length} ${notas.length === 1 ? "arquivo conferido" : "arquivos conferidos"}${comErro ? `, ${comErro} com problema` : ""}.`;
+  } finally {
+    trabalhando(st, false);
+    $("#btn-conferir").disabled = false;
+  }
+}
+
+/** Totais de uma nota conferida (soma dos itens), na nota e na calculadora oficial. */
+function totaisDaNota(res) {
+  const soma = (f) => arred2(res.linhas.reduce((a, l) => a + (f(l) || 0), 0));
+  return { notaCBS: soma((l) => l.nota?.vCBS), ofCBS: soma((l) => l.of.vCBS), notaIBS: soma((l) => l.nota?.vIBS), ofIBS: soma((l) => l.of.vIBS),
+    notaIS: soma((l) => l.x.is?.vIS), ofIS: soma((l) => l.of.vIS) };
+}
+
+/** Quadro do lote: placar por nota e uma linha por arquivo, com o botão para abrir a nota em detalhe. */
+function renderizarLote() {
+  const box = $("#nfe-lote"), L = estado.lote;
+  box.hidden = !L;
+  if (!L) { box.innerHTML = ""; return; }
+  const conta = (s) => L.notas.filter((x) => !x.erro && x.situacao === s).length;
+  const pendentes = L.notas.filter((x) => !x.erro && !x.res).length;
+  const problemas = L.notas.filter((x) => x.erro).length;
+  box.innerHTML = `
+    <h3 class="sub-ad">Várias notas <small>(${L.notas.length} ${L.notas.length === 1 ? "arquivo" : "arquivos"})</small></h3>
+    <div class="nfe-placar">
+      <div class="placar confere"><strong>${conta("confere") + conta("evento") + conta("nao-se-aplica")}</strong> notas conferem</div>
+      <div class="placar diverge"><strong>${conta("diverge")}</strong> divergem</div>
+      <div class="placar erro"><strong>${conta("erro")}</strong> com item recusado</div>
+      ${conta("sem-destaque") ? `<div class="placar"><strong>${conta("sem-destaque")}</strong> sem destaque de CBS e IBS</div>` : ""}
+      ${problemas ? `<div class="placar erro"><strong>${problemas}</strong> não conferidas</div>` : ""}
+      ${pendentes ? `<div class="placar"><strong>${pendentes}</strong> na fila</div>` : ""}
+    </div>
+    <div class="calcular-barra">
+      <button class="btn btn-sec" id="btn-lote-csv" ${pendentes ? "disabled" : ""}>Exportar CSV (um item por linha)</button>
+      <button class="btn btn-sec" id="btn-lote-csv-notas" ${pendentes ? "disabled" : ""}>Exportar CSV (uma nota por linha)</button>
+      <button class="btn btn-sec" id="btn-lote-fechar">Fechar o lote</button>
+    </div>
+    <div class="tabela-rolagem"><table class="tab-nfe tab-lote">
+      <thead><tr><th>Arquivo</th><th>Nota</th><th>Emissão</th><th>Emitente</th><th class="n">Itens</th>
+        <th class="n">CBS nota</th><th class="n">CBS oficial</th><th class="n">IBS nota</th><th class="n">IBS oficial</th><th>Situação</th><th></th></tr></thead>
+      <tbody>${L.notas.map((x, i) => {
+        const c = x.n?.cab;
+        const t = x.res ? totaisDaNota(x.res) : null;
+        const div = (a, b) => (t && Math.abs(a - b) > TOLERANCIA ? " diverge" : "");
+        const sit = x.erro ? `<span class="selo-nfe erro">Não conferida</span>` : x.res ? `<span class="selo-nfe ${x.situacao}">${NOME_SITUACAO[x.situacao]}</span>` : "…";
+        return `<tr class="sit-${x.erro ? "erro" : x.situacao || ""}"><td>${esc(x.arquivo)}</td>
+          <td>${c ? `${c.modelo === 65 ? "NFC-e" : "NF-e"} ${esc(c.numero)}/${esc(c.serie)}` : "—"}</td><td>${c ? fmtData(c.dhEmi.slice(0, 10)) : "—"}</td>
+          <td>${c ? esc(c.emitente.nome) : "—"}</td><td class="n">${x.n ? x.n.itens.length : "—"}</td>
+          <td class="n">${t ? brl(t.notaCBS) : "—"}</td><td class="n${t ? div(t.notaCBS, t.ofCBS) : ""}">${t ? brl(t.ofCBS) : "—"}</td>
+          <td class="n">${t ? brl(t.notaIBS) : "—"}</td><td class="n${t ? div(t.notaIBS, t.ofIBS) : ""}">${t ? brl(t.ofIBS) : "—"}</td>
+          <td>${sit}</td><td>${x.res && x.xml ? `<button class="btn btn-sec btn-mini" data-abrir-lote="${i}">Ver itens</button>` : ""}</td></tr>
+          ${x.erro ? `<tr class="sit-detalhe"><td colspan="11">${esc(x.erro)}</td></tr>` : ""}`;
+      }).join("")}</tbody></table></div>
+    <p class="nota">Cada nota é conferida com a própria data e o próprio local${L.notas.some((x) => x.n && anoDe(x.n.cab.dhEmi) >= ANO_ALIQ_OBRIGATORIA) ? " e, de 2027 em diante, com as alíquotas de referência da base oficial" : ""}. Em notas do Simples, a receita e a atividade vêm do painel Quem emite a nota. <strong>Ver itens</strong> abre a nota com a conferência item por item. O lote não fica salvo no navegador.</p>`;
+}
+
+/** Abre uma nota do lote no quadro de uma nota só, já com a conferência feita. */
+async function abrirNotaDoLote(i) {
+  const x = estado.lote?.notas[i];
+  if (!x?.xml) return;
+  if (!(await importarNfe(x.xml))) return;
+  estado.nfeConferencia = x.res;
+  renderizarConferencia(x.res);
+  salvar();
+  $("#nfe-resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** CSV do lote, um item por linha, com os dados da nota em cada linha (para filtrar e somar na planilha). */
+function exportarLoteCsv() {
+  const L = estado.lote;
+  if (!L) return;
+  const linhas = [["arquivo", "chave", "modelo", "numero", "serie", "emissao", "emitente", "cnpj_cpf", "crt", "uf", "situacao_nota", "item", "descricao", "ncm", "cClassTrib",
+    "base_nota", "base_oficial", "cbs_nota", "cbs_oficial", "ibs_nota", "ibs_oficial", "is_nota", "is_oficial", "situacao_item", "detalhes"]];
+  for (const x of L.notas) {
+    const c = x.n?.cab;
+    const nota = c ? [c.chave, c.modelo, c.numero, c.serie, c.dhEmi.slice(0, 10), c.emitente.nome, c.emitente.doc, c.emitente.crt, c.local.uf] : ["", "", "", "", "", "", "", "", ""];
+    if (!x.res) { linhas.push([x.arquivo, ...nota, "Não conferida", "", "", "", "", "", "", "", "", "", "", "", "", "", x.erro || ""]); continue; }
+    for (const l of x.res.linhas) {
+      linhas.push([x.arquivo, ...nota, NOME_SITUACAO[x.situacao], l.k, l.x.xProd, l.x.ncm, l.x.ibscbs?.cClassTrib || "",
+        csvNum(l.nota?.vBC), csvNum(l.of.vBC), csvNum(l.nota?.vCBS), csvNum(l.of.vCBS), csvNum(l.nota?.vIBS), csvNum(l.of.vIBS),
+        csvNum(l.x.is?.vIS), csvNum(l.of.vIS), NOME_SITUACAO[l.situacao],
+        [...l.erros.map((e) => `${e.code || ""} ${e.detail || e.title || ""}`.trim()), ...l.div].join(" | ")]);
+    }
+  }
+  baixarCsv(`conferencia-lote-${L.em.slice(0, 10)}.csv`, linhas);
+}
+
+/** CSV do lote, uma nota por linha, com os totais da nota e da calculadora oficial. */
+function exportarLoteCsvNotas() {
+  const L = estado.lote;
+  if (!L) return;
+  const linhas = [["arquivo", "chave", "modelo", "numero", "serie", "emissao", "emitente", "cnpj_cpf", "crt", "uf", "itens", "itens_divergentes", "itens_com_erro",
+    "cbs_nota", "cbs_oficial", "ibs_nota", "ibs_oficial", "is_nota", "is_oficial", "situacao", "detalhes"]];
+  for (const x of L.notas) {
+    const c = x.n?.cab, t = x.res ? totaisDaNota(x.res) : null;
+    const conta = (s) => (x.res ? x.res.linhas.filter((l) => l.situacao === s).length : "");
+    linhas.push([x.arquivo, c?.chave, c?.modelo, c?.numero, c?.serie, c?.dhEmi.slice(0, 10), c?.emitente.nome, c?.emitente.doc, c?.emitente.crt, c?.local.uf,
+      x.n?.itens.length, conta("diverge"), conta("erro"),
+      csvNum(t?.notaCBS), csvNum(t?.ofCBS), csvNum(t?.notaIBS), csvNum(t?.ofIBS), csvNum(t?.notaIS), csvNum(t?.ofIS),
+      x.res ? NOME_SITUACAO[x.situacao] : "Não conferida", x.erro || ""]);
+  }
+  baixarCsv(`conferencia-lote-notas-${L.em.slice(0, 10)}.csv`, linhas);
+}
+
 /* ====================================================================== eventos */
 $("#inp-nfe").addEventListener("change", (ev) => { if (ev.target.files[0]) abrirArquivoNfe(ev.target.files[0]); ev.target.value = ""; });
 $("#btn-nfe-exemplo").addEventListener("click", async () => {
@@ -485,6 +722,15 @@ $("#btn-nfe-exemplo").addEventListener("click", async () => {
   } catch (e) { $("#nfe-status").className = "calc-status erro"; $("#nfe-status").textContent = e.message; }
 });
 $("#btn-conferir").addEventListener("click", conferirNfe);
+$("#inp-nfe-lote").addEventListener("change", (ev) => { const f = [...ev.target.files]; ev.target.value = ""; if (f.length) conferirLote(f); });
+$("#nfe-lote").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.id === "btn-lote-csv") exportarLoteCsv();
+  else if (b.id === "btn-lote-csv-notas") exportarLoteCsvNotas();
+  else if (b.id === "btn-lote-fechar") { estado.lote = null; renderizarLote(); }
+  else if (b.dataset.abrirLote !== undefined) abrirNotaDoLote(Number(b.dataset.abrirLote));
+});
 $("#btn-nfe-csv").addEventListener("click", exportarConferenciaCsv);
 $("#btn-nfe-json").addEventListener("click", () => {
   const c = estado.nfeConferencia || {};

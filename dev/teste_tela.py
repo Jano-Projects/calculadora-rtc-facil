@@ -6,11 +6,15 @@ Uso:  python3 dev/teste_tela.py http://localhost:8090 [--motor-real]
 Com --motor-real (calculadora oficial de verdade) também confere valores que dependem das regras oficiais,
 como o Imposto Seletivo do refrigerante. Requer: pip install playwright && playwright install chromium
 """
+import io
+import os
 import sys
+import zipfile
 from playwright.sync_api import sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090"
 REAL = "--motor-real" in sys.argv
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 falhas = []
 
 
@@ -77,6 +81,10 @@ with sync_playwright() as p:
     c = pg.evaluate("estado.ultimaComparacao")
     conferir(status(pg, "#cmp-status") == "", f"status: {status(pg, '#cmp-status')!r}")
     conferir(c and c["ra"]["comErro"] == 0 and c["rb"]["comErro"] == 0, "comparação sem itens com erro")
+    with pg.expect_download() as dl:
+        pg.click("#btn-cmp-csv")
+    csv = open(dl.value.path(), encoding="utf-8-sig", newline="").read().strip().split("\r\n")
+    conferir(c and len(csv) == len(c["ra"]["itens"]) + 2 and csv[0].count(";") == 13, f"CSV da comparação: {len(csv)} linhas, {csv[0]}")
 
     print("Antes e depois (comércio)")
     pg.click("[data-aba=antesdepois]"); pg.wait_for_timeout(2500)
@@ -84,6 +92,10 @@ with sync_playwright() as p:
     ad = pg.evaluate("(estado.ultimoAntesDepois || []).map(x => ({d: x.it.descricao, erro: x.erro || null, is: x.depois.is, P: x.P, preco: x.preco}))")
     conferir(status(pg, "#ad-status") == "", f"status: {status(pg, '#ad-status')!r}")
     conferir(ad and not any(x["erro"] for x in ad), "antes e depois sem itens com erro")
+    with pg.expect_download() as dl:
+        pg.click("#btn-ad-csv")
+    csv = open(dl.value.path(), encoding="utf-8-sig", newline="").read().strip().split("\r\n")
+    conferir(ad and len(csv) == len(ad) + 2 and "Preco estimado depois" in csv[0], f"CSV do antes e depois: {len(csv)} linhas")
     refri = next((x for x in ad if x["d"].startswith("Refrigerante")), None)
     if REAL:
         # comércio: IS = preço de fábrica (60% de R$ 10,00) × 2,6% = R$ 0,156
@@ -98,6 +110,41 @@ with sync_playwright() as p:
     sit = pg.evaluate("(estado.nfeConferencia?.linhas || []).map(l => [l.situacao, l.erros.map(e => e.detail || e.title).join(' ')])")
     conferir(status(pg, "#nfe-status") == "", f"status: {status(pg, '#nfe-status')!r}")
     conferir([s for s, _ in sit] == ["confere", "confere", "diverge", "confere"], f"situações esperadas (itens 1, 2 e 4 conferem; 3 diverge): {sit}")
+
+    print("Conferir várias notas (XML solto + .zip com repetida e arquivo inválido)")
+    exemplo = open(os.path.join(RAIZ, "web", "exemplos", "nfe-exemplo-2027.xml"), "rb").read()
+    outra = exemplo.replace(b"0000012341000012341", b"0000012342000012342").replace(b"<nNF>1234</nNF>", b"<nNF>1235</nNF>")
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("notas/nota-1234.xml", exemplo)
+        z.writestr("notas/nota-1234-copia.xml", exemplo)
+        z.writestr("notas/quebrada.xml", b"<nfeProc><NFe>")
+        z.writestr("leia-me.txt", b"ignorado")
+    pg.set_input_files("#inp-nfe-lote", [
+        {"name": "nota-1235.xml", "mimeType": "text/xml", "buffer": outra},
+        {"name": "lote.zip", "mimeType": "application/zip", "buffer": zbuf.getvalue()},
+    ])
+    pg.wait_for_function("estado.lote && estado.lote.notas.every(x => x.erro || x.res)", timeout=90_000)
+    lote = pg.evaluate("estado.lote.notas.map(x => [x.arquivo, x.situacao || null, x.erro || null])")
+    conferir(len(lote) == 4, f"4 XMLs no lote (o .txt do zip fica de fora): {lote}")
+    conferir([x[1] for x in lote if not x[2]] == ["diverge", "diverge"], f"as duas notas divergem no item 3: {lote}")
+    conferir(sum(1 for x in lote if x[2] and "repetida" in x[2]) == 1, f"nota repetida apontada: {lote}")
+    conferir(sum(1 for x in lote if x[2] and "não é uma NF-e" in x[2]) == 1, f"XML quebrado apontado: {lote}")
+    conferir("2 divergem" in " ".join(pg.inner_text("#nfe-lote").split()), "placar do lote")
+    with pg.expect_download() as dl:
+        pg.click("#btn-lote-csv")
+    csv_itens = open(dl.value.path(), encoding="utf-8-sig", newline="").read().strip().split("\r\n")
+    conferir(len(csv_itens) == 1 + 4 + 4 + 2, f"CSV do lote com um item por linha: {len(csv_itens)} linhas")
+    with pg.expect_download() as dl:
+        pg.click("#btn-lote-csv-notas")
+    csv_notas = open(dl.value.path(), encoding="utf-8-sig", newline="").read().strip().split("\r\n")
+    conferir(len(csv_notas) == 5 and "Diverge" in csv_notas[1], f"CSV do lote com uma nota por linha: {csv_notas[:2]}")
+    pg.click("[data-abrir-lote='0']")
+    pg.wait_for_function("estado.nfe && estado.nfe.cab.numero === '1235' && estado.nfeConferencia", timeout=30_000)
+    sit = pg.evaluate("estado.nfeConferencia.linhas.map(l => l.situacao)")
+    conferir(sit == ["confere", "confere", "diverge", "confere"], f"Ver itens abre a nota já conferida: {sit}")
+    pg.click("#btn-lote-fechar")
+    conferir(pg.is_hidden("#nfe-lote"), "fechar o lote")
 
     print("Simples Nacional (exemplo: serviço de microempresa, Anexo III, 1ª faixa)")
     pg.click("[data-aba=calcular]")

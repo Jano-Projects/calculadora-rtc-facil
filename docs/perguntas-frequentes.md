@@ -61,7 +61,7 @@ Depende de para quem você vende. Dentro do DAS, o cliente empresa só aproveita
 
 ### Como confiro se o meu sistema emissor calcula a CBS e o IBS certo?
 
-Emita notas de teste no sistema, abra os XMLs na aba *Conferir NF-e* e clique em **Conferir com a calculadora oficial**. A tela mostra, item por item, se a base, a CBS, o IBS e o Imposto Seletivo batem, e o que diverge. **Exportar CSV** gera uma planilha para registrar a homologação. Veja o [guia de uso](guia-de-uso.md#conferir-nf-e).
+Emita notas de teste no sistema, abra os XMLs na aba *Conferir NF-e* e clique em **Conferir com a calculadora oficial**. A tela mostra, item por item, se a base, a CBS, o IBS e o Imposto Seletivo batem, e o que diverge. **Baixar planilha (CSV)** gera uma planilha para registrar a homologação. Para muitas notas, **Conferir várias notas** recebe vários XMLs (ou um `.zip`) de uma vez e mostra quais conferem e quais divergem. Veja o [guia de uso](guia-de-uso.md#conferir-nf-e).
 
 ### Como mando uma nota para outra pessoa?
 

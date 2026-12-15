@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.17.0 — 2026-12-15
+
+- **Conferir várias notas de uma vez.** Na aba *Conferir NF-e*, o botão novo **Conferir várias notas** recebe vários XMLs, ou um `.zip` com eles (até 500 notas), e confere todas com a calculadora oficial, três por vez. Cada nota usa a própria data, o próprio local e, de 2027 em diante, as alíquotas de referência da base oficial; o CRT de cada nota decide o regime, sem mexer no painel nem nos itens da tela. O resumo mostra quantas notas conferem, divergem ou têm item recusado, com os totais de CBS e IBS da nota e da calculadora oficial; arquivos que não são NF-e e notas repetidas aparecem com o motivo. **Ver itens** abre uma nota com a conferência item por item, e dois CSVs trazem o lote com um item por linha ou uma nota por linha. O `.zip` é aberto pelo próprio navegador, e nada sai do computador. O lote não fica salvo no navegador.
+- **Planilha (CSV) em todas as abas de resultado.** *Comparar datas* (base, CBS, IBS e Imposto Seletivo nas duas datas e a diferença) e *Antes e depois* (tributos de hoje, de depois e o preço estimado) ganham **Baixar planilha (CSV)**. O CSV de *Calcular nota* passa a trazer a base de CBS e IBS de cada item, e o da conferência de uma nota passa a pôr todos os campos entre aspas, como os outros (antes, uma descrição com `;` podia deslocar as colunas).
+- Teste de tela: confere um lote com XML solto, `.zip`, nota repetida e arquivo inválido, os CSVs do lote, da comparação e do antes e depois.
+- Por dentro: a conferência de uma nota virou funções que não mexem na tela (`conferenciaRegular` e `conferenciaSimples`, em `web/nfe.js`), usadas pela nota aberta e pelo lote.
+
 ## 1.16.2 — 2026-12-15
 
 - Teste da calculadora oficial (GitHub Actions): as dependências do Maven baixadas ficam guardadas **mesmo quando o teste falha**. Antes, o cache só era salvo quando o teste passava; depois de uma falha, a execução seguinte baixava tudo de novo do Maven Central e podia esbarrar outra vez no limite de pedidos (HTTP 429). Cada execução guarda o seu cache e a seguinte começa do mais recente. Nada muda para quem usa a calculadora.

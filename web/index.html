@@ -214,6 +214,7 @@
 
     <div class="calcular-barra">
       <button class="btn btn-grande" id="btn-comparar">Comparar</button>
+      <button class="btn btn-sec" id="btn-cmp-csv">Baixar planilha (CSV)</button>
       <button class="btn btn-sec" data-imprimir>Imprimir ou salvar PDF</button>
       <button class="btn btn-sec" data-link>Copiar link</button>
       <span class="calc-status" id="cmp-status" aria-live="polite"></span>
@@ -291,6 +292,7 @@
 
     <div class="calcular-barra">
       <button class="btn btn-grande" id="btn-antesdepois">Calcular antes e depois</button>
+      <button class="btn btn-sec" id="btn-ad-csv">Baixar planilha (CSV)</button>
       <button class="btn btn-sec" data-imprimir>Imprimir ou salvar PDF</button>
       <button class="btn btn-sec" data-link>Copiar link</button>
       <span class="calc-status" id="ad-status" aria-live="polite"></span>
@@ -328,9 +330,11 @@
       <legend>Nota fiscal <span class="escopo comum">os itens, a data e o local vão para todas as abas</span></legend>
       <div class="nfe-abrir">
         <label class="btn">Abrir XML da NF-e ou NFC-e<input type="file" id="inp-nfe" accept=".xml,text/xml,application/xml" hidden></label>
+        <label class="btn btn-sec" title="Escolha vários XMLs, ou um .zip com eles: cada nota é conferida e o resumo mostra quais conferem e quais divergem">Conferir várias notas<input type="file" id="inp-nfe-lote" accept=".xml,text/xml,application/xml,.zip,application/zip" multiple hidden></label>
         <button class="btn btn-sec" id="btn-nfe-exemplo">Usar uma nota de exemplo</button>
         <span class="calc-status" id="nfe-status" aria-live="polite"></span>
       </div>
+      <div id="nfe-lote" hidden></div>
       <div id="nfe-vazio">
         <p>Abra o XML de uma nota emitida para:</p>
         <ul>
@@ -351,7 +355,7 @@
 
     <div class="calcular-barra">
       <button class="btn btn-grande" id="btn-conferir">Conferir com a calculadora oficial</button>
-      <button class="btn btn-sec" id="btn-nfe-csv">Exportar CSV</button>
+      <button class="btn btn-sec" id="btn-nfe-csv">Baixar planilha (CSV)</button>
       <button class="btn btn-sec" id="btn-nfe-json">Ver JSON</button>
       <button class="btn btn-sec" data-imprimir>Imprimir ou salvar PDF</button>
     </div>
@@ -450,6 +454,7 @@
       <li><strong>Erro:</strong> a calculadora oficial recusou o item (a linha mostra o motivo);</li>
       <li><strong>Sem destaque:</strong> a nota não traz CBS e IBS.</li>
     </ul>
+    <p><strong>Conferir várias notas</strong> recebe vários XMLs de uma vez (ou um arquivo .zip com eles, até 500 notas) e confere todas, cada uma com a própria data, o próprio local e, de 2027 em diante, as alíquotas de referência da base oficial. O resumo mostra quantas notas conferem e quantas divergem, com os totais de CBS e IBS da nota e da calculadora oficial; <strong>Ver itens</strong> abre uma nota com a conferência item por item. Os dois CSVs do lote trazem um item por linha ou uma nota por linha. O lote não fica salvo no navegador.</p>
     <p>É a aba para homologar um sistema emissor: emita notas de teste, abra os XMLs aqui e veja onde o sistema diverge. O XML é lido no navegador e não sai do computador.</p>
     <p>O <strong>CRT</strong> do emitente ajusta o painel Quem emite a nota. Nota do Simples (CRT 1 ou 2): em 2026, não há CBS e IBS a conferir; de 2027 em diante, dentro do DAS, a CBS e o IBS do Simples não vão no grupo IBSCBS da nota, e sim no Evento de Tributação do Simples Nacional (NT 2026.005). A aba calcula esses valores pela calculadora oficial do Simples (situação <em>Valor do Simples</em>). Acima do sublimite (CRT 2), o IBS é do regime regular e é conferido com o da nota. MEI (CRT 4) não tem CBS e IBS por nota.</p>
 

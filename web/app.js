@@ -1653,17 +1653,59 @@ function baixarArquivo(nome, conteudo, tipo) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Exporta o detalhamento do último cálculo em CSV (separador ;, vírgula decimal, para abrir no Excel/LibreOffice). */
+/** Planilha CSV para o Excel e o LibreOffice: separador ;, vírgula decimal, UTF-8 com BOM e todo campo entre aspas. */
+const csvNum = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? "" : String(arred2(Number(v))).replace(".", ","));
+function baixarCsv(nome, linhas) {
+  const csv = "\uFEFF" + linhas.map((l) => l.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  baixarArquivo(nome, csv, "text/csv;charset=utf-8");
+}
+
+/** Exporta o detalhamento do último cálculo em CSV: valor, base, redução, CBS, IBS e IS de cada item. */
 function exportarCsv() {
   const c = estado.ultimoCalculo;
   if (!c?.resultado) return;
-  const f = (v) => String(v).replace(".", ",");
-  const linhas = [["Item", "Descricao", "Codigo", "cClassTrib", "Valor", "Reducao %", "CBS efetiva %", "CBS", "IBS", "IS", "Situacao"]];
-  for (const i of c.resultado.itens) linhas.push([i.numero, i.descricao, i.codigo, i.cClassTrib, f(i.valor), f(i.red), f(i.pEfet), f(i.cbs), f(i.ibs), f(i.is), (nomeEstado[i.estado] || [i.estado])[0]]);
+  const linhas = [["Item", "Descricao", "Codigo", "cClassTrib", "Valor", "Base CBS e IBS", "Reducao %", "CBS efetiva %", "CBS", "IBS", "IS", "Situacao"]];
+  for (const i of c.resultado.itens) linhas.push([i.numero, i.descricao, i.codigo, i.cClassTrib, csvNum(i.valor), csvNum(i.vBC), csvNum(i.red), csvNum(i.pEfet),
+    csvNum(i.cbs), csvNum(i.ibs), csvNum(i.is), (nomeEstado[i.estado] || [i.estado])[0]]);
   const t = c.resultado.tot;
-  linhas.push(["", "TOTAL", "", "", f(t.valor), "", "", f(t.cbs), f(t.ibs), f(t.is), ""]);
-  const csv = "﻿" + linhas.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
-  baixarArquivo(`tributos-${c.data}.csv`, csv, "text/csv;charset=utf-8");
+  linhas.push(["", "TOTAL", "", "", csvNum(t.valor), "", "", "", csvNum(t.cbs), csvNum(t.ibs), csvNum(t.is), ""]);
+  baixarCsv(`tributos-${c.data}.csv`, linhas);
+}
+
+/** Exporta a comparação de datas em CSV: base, CBS, IBS e IS de cada item nas duas datas e a diferença. */
+function exportarComparacaoCsv() {
+  const c = estado.ultimaComparacao;
+  if (!c) { $("#cmp-status").className = "calc-status erro"; $("#cmp-status").textContent = "Compare as datas primeiro."; return; }
+  const A = fmtData(c.a), B = fmtData(c.b);
+  const linhas = [["Item", "Descricao", "Codigo", "cClassTrib", "Valor",
+    `Base ${A}`, `CBS ${A}`, `IBS ${A}`, `IS ${A}`, `Base ${B}`, `CBS ${B}`, `IBS ${B}`, `IS ${B}`, "Diferenca nos tributos"]];
+  for (const ia of c.ra.itens) {
+    const ib = c.rb.itens.find((x) => x.numero === ia.numero) || {};
+    const ta = (ia.cbs || 0) + (ia.ibs || 0) + (ia.is || 0), tb = (ib.cbs || 0) + (ib.ibs || 0) + (ib.is || 0);
+    linhas.push([ia.numero, ia.descricao, ia.codigo, ia.cClassTrib, csvNum(ia.valor),
+      csvNum(ia.vBC), csvNum(ia.cbs), csvNum(ia.ibs), csvNum(ia.is), csvNum(ib.vBC), csvNum(ib.cbs), csvNum(ib.ibs), csvNum(ib.is), csvNum(tb - ta)]);
+  }
+  const ta = c.ra.tot, tb = c.rb.tot;
+  linhas.push(["", "TOTAL", "", "", csvNum(ta.valor), "", csvNum(ta.cbs), csvNum(ta.ibs), csvNum(ta.is), "", csvNum(tb.cbs), csvNum(tb.ibs), csvNum(tb.is),
+    csvNum((tb.cbs + tb.ibs + tb.is) - (ta.cbs + ta.ibs + ta.is))]);
+  baixarCsv(`comparacao-${c.a}-${c.b}.csv`, linhas);
+}
+
+/** Exporta o "Antes e depois" em CSV: tributos de hoje e depois da reforma e o preço estimado de cada item. */
+function exportarAntesDepoisCsv() {
+  const itens = estado.ultimoAntesDepois;
+  if (!itens) { $("#ad-status").className = "calc-status erro"; $("#ad-status").textContent = "Calcule o antes e depois primeiro."; return; }
+  const linhas = [["Item", "Descricao", "Codigo", "Preco hoje", "PIS/Cofins hoje", "ICMS hoje", "IPI hoje", "Tributos hoje",
+    "CBS depois", "IBS depois", "IS depois", "ICMS depois", "Tributos depois", "Preco estimado depois", "Erro"]];
+  for (const x of itens) {
+    linhas.push([x.n, x.it.descricao, x.it.codigo, csvNum(x.P), csvNum(x.antes.pc), csvNum(x.antes.icms), csvNum(x.antes.ipi), csvNum(x.antes.total),
+      csvNum(x.depois.cbs), csvNum(x.depois.ibs), csvNum(x.depois.is), csvNum(x.depois.icms), csvNum(x.depois.total), csvNum(x.preco), x.erro?.detail || x.erro?.title || x.erro || ""]);
+  }
+  const soma = (f) => itens.reduce((a, x) => a + (x.erro ? 0 : f(x) || 0), 0);
+  linhas.push(["", "TOTAL", "", csvNum(soma((x) => x.P)), csvNum(soma((x) => x.antes.pc)), csvNum(soma((x) => x.antes.icms)), csvNum(soma((x) => x.antes.ipi)),
+    csvNum(soma((x) => x.antes.total)), csvNum(soma((x) => x.depois.cbs)), csvNum(soma((x) => x.depois.ibs)), csvNum(soma((x) => x.depois.is)),
+    csvNum(soma((x) => x.depois.icms)), csvNum(soma((x) => x.depois.total)), csvNum(soma((x) => x.preco)), ""]);
+  baixarCsv(`antes-e-depois-${$("#ad-data").value || "data"}.csv`, linhas);
 }
 
 /** Salva os itens da nota num arquivo JSON, para reabrir depois ou em outro computador. */
@@ -1832,6 +1874,8 @@ function ligarEventos() {
     if (it) { it.aliqIS = ev.target.value; salvar(); }
   });
   $("#btn-csv").addEventListener("click", exportarCsv);
+  $("#btn-cmp-csv").addEventListener("click", exportarComparacaoCsv);
+  $("#btn-ad-csv").addEventListener("click", exportarAntesDepoisCsv);
   $("#btn-imprimir").addEventListener("click", () => window.print());
   $("#btn-json").addEventListener("click", () => {
     const c = estado.ultimoCalculo || {};

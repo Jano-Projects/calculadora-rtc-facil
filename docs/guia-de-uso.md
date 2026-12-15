@@ -109,6 +109,17 @@ A relação NCM × classificação é extraída do banco da versão instalada da
 
 As abas *Comparar datas*, *Antes e depois* e *Conferir NF-e* têm o botão **Imprimir ou salvar PDF**. A impressão tira botões e campos de edição e põe no topo a data e a versão do motor. No *Antes e depois*, o quadro **Premissas deste cálculo** registra as hipóteses usadas. Para gerar PDF, escolha "Salvar como PDF" na janela de impressão do navegador.
 
+### Baixar planilha (CSV)
+
+Todas as abas de resultado têm **Baixar planilha (CSV)**, que abre no Excel ou no LibreOffice (separador `;`, vírgula decimal):
+
+| Aba | Uma linha por item, com |
+|---|---|
+| *Calcular nota* | valor, base de CBS e IBS, redução, alíquota efetiva da CBS, CBS, IBS, Imposto Seletivo e situação; e o total |
+| *Comparar datas* | base, CBS, IBS e Imposto Seletivo em cada data e a diferença nos tributos; e o total |
+| *Antes e depois* | preço de hoje, PIS/Cofins, ICMS, IPI e o total de hoje; CBS, IBS, Imposto Seletivo, ICMS e o total de depois; e o preço estimado |
+| *Conferir NF-e* | base, CBS, IBS e Imposto Seletivo da nota e da calculadora oficial, situação e o que diverge (no lote, também um CSV com uma nota por linha) |
+
 ### Começar do zero
 
 O botão **Começar do zero**, no alto da tela, apaga tudo o que a calculadora guardou neste navegador e recarrega a página:
@@ -205,7 +216,15 @@ As alíquotas usadas são as de **referência** para a data da nota, não as da 
 | **Valor do Simples** | Emitente do Simples, de 2027 em diante, dentro do DAS. A CBS e o IBS do Simples não vão no grupo IBSCBS da nota, e sim no Evento de Tributação do Simples Nacional (tpEvento 412140, NT 2026.005). A tela mostra o que a calculadora oficial do Simples calcula para o evento, com a receita e a atividade do painel. Acima do sublimite (CRT 2), o IBS da nota é do regime regular e é conferido. |
 | **Não se aplica** | Emitente do Simples em 2026, ou MEI: não há CBS e IBS a conferir. Se a nota destacou, aparece *Diverge*. |
 
-**Exportar CSV** gera a conferência numa planilha (separador `;`), e **Ver JSON** mostra exatamente o que foi enviado e recebido da calculadora oficial. É útil para homologar o cálculo de um sistema emissor: emita notas de teste, abra os XMLs aqui e veja onde o sistema diverge da calculadora oficial.
+**Baixar planilha (CSV)** gera a conferência numa planilha (separador `;`), e **Ver JSON** mostra exatamente o que foi enviado e recebido da calculadora oficial. É útil para homologar o cálculo de um sistema emissor: emita notas de teste, abra os XMLs aqui e veja onde o sistema diverge da calculadora oficial.
+
+### Várias notas de uma vez
+
+**Conferir várias notas** recebe vários XMLs de uma vez, ou um arquivo `.zip` com eles (até 500 notas por lote; arquivos que não são `.xml` dentro do `.zip` são ignorados). Cada nota é conferida como acima, mas com a **própria** data, o **próprio** local e, de 2027 em diante, as alíquotas de referência da base oficial para aquela data e aquele local (o quadro *Alíquotas da conferência* não vale para o lote). Em notas do Simples, o CRT de cada nota decide o regime, e a receita dos últimos 12 meses e a atividade vêm do painel *Quem emite a nota*. O painel e os itens da tela não mudam.
+
+O resumo mostra quantas notas conferem, divergem ou têm item recusado pela calculadora oficial, e uma linha por arquivo com o número, a emissão, o emitente e os totais de CBS e IBS da nota e da calculadora oficial. A nota fica com a pior situação entre os seus itens. Um arquivo que não é NF-e ou NFC-e, ou uma nota repetida (mesma chave de acesso), aparece como *Não conferida*, com o motivo. **Ver itens** abre a nota no quadro de uma nota só, já com a conferência item por item.
+
+Os dois botões de planilha geram um CSV com **um item por linha** (com o arquivo, a chave, o número e o emitente em cada linha, para filtrar e somar) ou com **uma nota por linha** (totais e quantidade de itens divergentes). O lote não fica salvo no navegador: as notas são de terceiros e podem ser muitas.
 
 ## Acesso pela rede (por exemplo, de fora de uma máquina virtual)
 

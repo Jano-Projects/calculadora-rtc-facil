@@ -474,3 +474,5 @@ td.diverge { background: var(--ambar-claro); color: var(--ambar); }
 .ponte-destaque { animation: ponte-destaque 2.4s ease-out; border-radius: var(--raio); }
 @keyframes ponte-destaque { 0%, 30% { box-shadow: 0 0 0 4px var(--fiscal); } 100% { box-shadow: 0 0 0 4px transparent; } }
 @media (prefers-reduced-motion: reduce) { .ponte-destaque { animation: none; outline: 3px solid var(--fiscal); } }
+#nfe-lote { margin: .5rem 0 1rem; }
+.tab-lote td:first-child { max-width: 16rem; overflow-wrap: anywhere; }
