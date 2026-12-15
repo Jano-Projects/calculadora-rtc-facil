@@ -40,7 +40,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "1.17.0";
+    static final String VERSAO_PAINEL = "1.17.1";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1405,7 +1405,15 @@ public class CalculadoraRTC {
         });
         HttpResponse<byte[]> r;
         try {
-            r = httpLocal.send(rb.build(), HttpResponse.BodyHandlers.ofByteArray());
+            try {
+                r = httpLocal.send(rb.build(), HttpResponse.BodyHandlers.ofByteArray());
+            } catch (IOException e) {
+                // O motor fechou uma conexão reaproveitada (keep-alive) no meio do caminho: acontece quando várias
+                // contas chegam juntas (ex.: o lote de NF-e). Os cálculos não mudam nada no motor, então uma nova
+                // tentativa, numa conexão nova, é segura.
+                if (e instanceof java.net.http.HttpTimeoutException) throw e;
+                r = httpLocal.send(rb.build(), HttpResponse.BodyHandlers.ofByteArray());
+            }
         } catch (Exception e) {
             responderJson(ex, 502, "{\"title\":\"Falha ao falar com o motor de cálculo\",\"detail\":" + q(String.valueOf(e.getMessage())) + "}");
             return;

@@ -498,7 +498,7 @@ async function abrirArquivoNfe(arquivo) {
  * diante, as alíquotas de referência da base oficial (e não alíquotas digitadas). O lote não é salvo no navegador:
  * as notas são de terceiros e podem ser muitas. */
 const LIMITE_LOTE = 500;
-const PARALELO_LOTE = 3; // notas conferidas ao mesmo tempo (o motor roda no próprio computador)
+const PARALELO_LOTE = 2; // notas conferidas ao mesmo tempo (o motor roda no próprio computador)
 
 /** Lê os arquivos de um .zip (só os .xml), com o que o próprio navegador oferece (DecompressionStream). */
 async function xmlsDoZip(arquivo) {
@@ -597,7 +597,14 @@ async function conferirLote(arquivos) {
     const proxima = async () => {
       for (let item = fila.shift(); item; item = fila.shift()) {
         try {
-          item.res = await conferirNotaDoLote(item.n);
+          try {
+            item.res = await conferirNotaDoLote(item.n);
+          } catch (e) {
+            // motor ocupado ou conexão perdida (502/503): mais uma tentativa antes de marcar a nota
+            if (e.status !== 502 && e.status !== 503) throw e;
+            await new Promise((r) => setTimeout(r, 500));
+            item.res = await conferirNotaDoLote(item.n);
+          }
           item.situacao = situacaoDaNota(item.res.linhas);
         } catch (e) {
           item.erro = e.message;
