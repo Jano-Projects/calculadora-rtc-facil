@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.16.2 — 2026-12-15
+
+- Teste da calculadora oficial (GitHub Actions): as dependências do Maven baixadas ficam guardadas **mesmo quando o teste falha**. Antes, o cache só era salvo quando o teste passava; depois de uma falha, a execução seguinte baixava tudo de novo do Maven Central e podia esbarrar outra vez no limite de pedidos (HTTP 429). Cada execução guarda o seu cache e a seguinte começa do mais recente. Nada muda para quem usa a calculadora.
+
 ## 1.16.1 — 2026-12-14
 
 - **Espelho do Maven Central quando o central recusa.** Ao instalar ou atualizar a calculadora oficial, o repositório central do Maven às vezes responde HTTP 429 (excesso de pedidos), sobretudo em redes que saem por um endereço só e nas máquinas do GitHub: o teste do Windows da 1.16.0 falhou assim, depois de 5 tentativas em 7 minutos. Agora o `maven-wrapper.jar` é tentado na mesma hora no espelho do Google Cloud Storage (cópia fiel do central), e, depois de uma recusa, o Maven e as dependências também vêm dele. O registro diz de onde cada coisa veio. `CALC_RTC_ESPELHO_MAVEN` troca o espelho; `-` desliga.
