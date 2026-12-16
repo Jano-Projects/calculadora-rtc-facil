@@ -231,16 +231,23 @@ with sync_playwright() as p:
                 op = json.load(open(f, encoding="utf-8"))
                 if any(it.get("impostoSeletivo") for it in op["itens"]):
                     continue  # a base com Imposto Seletivo depende de outros campos da nota: fora deste teste
+                op["tpDoc"] = 55  # a conferência é de NF-e: o cenário tem de valer para o modelo 55
                 nome = os.path.relpath(f, pasta)
                 res = pg.evaluate("""async (op) => {
                     const pedir = async (url, corpo, xml) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
                         return { status: r.status, corpo: xml ? await r.text() : await r.json().catch(() => null) }; };
                     const roc = await pedir("/api/calculadora/regime-geral", op);
+                    // 404/422: a calculadora desta versão não tem a classificação na data do cenário, não a vincula à
+                    // NF-e ou ainda não a implementou. É o cenário que não se aplica, não a conferência que falhou.
+                    if (roc.status === 404 || roc.status === 422) return { pulado: roc.status + " " + (roc.corpo?.detail || roc.corpo?.title || "") };
                     if (roc.status !== 200) return { erro: "regime-geral " + roc.status + " " + JSON.stringify(roc.corpo).slice(0, 300) };
                     const x = await pedir("/api/calculadora/xml/generate?tipo=nfe", roc.corpo, true);
                     if (x.status !== 200) return { erro: "xml/generate " + x.status + " " + String(x.corpo).slice(0, 300) };
                     return { xml: x.corpo };
                 }""", op)
+                if res.get("pulado"):
+                    print(f"  --   {nome}: pulado, a calculadora oficial não calcula este cenário para NF-e ({res['pulado'][:160]})")
+                    continue
                 if res.get("erro"):
                     conferir(False, f"{nome}: {res['erro']}")
                     continue

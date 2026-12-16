@@ -1,5 +1,9 @@
 # Mudanças
 
+## Não lançado
+
+- Teste com o motor oficial: os cenários de teste da Receita passam a ser calculados como NF-e (modelo 55). Os que a calculadora oficial não calcula para NF-e são pulados com o motivo, em vez de contar como falha: classificação não vinculada ao modelo 55, sem vigência na data do cenário ou ainda não implementada (por exemplo, a monofasia 620001). Nada muda na tela (por isso, sem versão nova).
+
 ## 1.18.0 — 2026-12-16
 
 - **Conferência de NF-e: grupos específicos do IBS e da CBS.** Além da base e dos valores, a conferência compara campo a campo os grupos de diferimento, devolução de tributo, redução de alíquota, tributação regular, compra governamental, crédito presumido, monofasia, estorno de crédito, ajuste de competência e crédito presumido da ZFM.
