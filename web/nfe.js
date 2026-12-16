@@ -40,6 +40,9 @@ function lerNfe(xmlTexto) {
       vIBS: valorXml(tot, "IBSCBSTot", "gIBS", "vIBS"), vIS: valorXml(tot, "ISTot", "vIS"),
     },
   };
+  // compra governamental (NT 2025.002, grupo B31): muda o cálculo da CBS e do IBS de todos os itens
+  const cg = filho(ide, "gCompraGov");
+  if (cg) cab.compraGov = { tpEnteGov: texto(cg, "tpEnteGov"), pRedutor: valorXml(cg, "pRedutor"), tpOperGov: texto(cg, "tpOperGov") };
   // local da operação: o destino (o IBS e a CBS vão para onde a mercadoria chega); sem destinatário, o emitente
   const local = cab.destino || cab.emitente;
   cab.local = { uf: local.uf, mun: local.mun };
@@ -73,6 +76,10 @@ function lerNfe(xmlTexto) {
         pCBS: valorXml(g, "gCBS", "pCBS"), vCBS: valorXml(g, "gCBS", "vCBS"),
         pIBSUF: valorXml(g, "gIBSUF", "pIBSUF"), pIBSMun: valorXml(g, "gIBSMun", "pIBSMun"),
         vIBS: v(g, "vIBS") ?? ((valorXml(g, "gIBSUF", "vIBSUF") || 0) + (valorXml(g, "gIBSMun", "vIBSMun") || 0)),
+        // grupos específicos (diferimento, redução, tributação regular, compra governamental, crédito presumido...)
+        grupos: gruposDoXml(ib),
+        tribRegular: filho(g, "gTribRegular")
+          ? { cst: texto(filho(g, "gTribRegular"), "CSTReg"), cClassTrib: texto(filho(g, "gTribRegular"), "cClassTribReg") } : null,
       } : null,
       is: is ? { cst: texto(is, "CSTIS"), cClassTrib: texto(is, "cClassTribIS"), vBC: v(is, "vBCIS"), p: v(is, "pIS"),
         pEspec: v(is, "pISEspec"), uTrib: texto(is, "uTrib"), qTrib: v(is, "qTrib"), vIS: v(is, "vIS") } : null,
@@ -212,12 +219,90 @@ async function basesOficiais(n) {
   }));
 }
 
+/* ---------------------------------------------------------------- grupos específicos do IBS e da CBS */
+/* A nota (XML) e a calculadora oficial (JSON do ROC) usam os mesmos nomes de grupo e de campo, então os dois lados
+ * viram listas "caminho → valor" e são comparados campo a campo. Só entram os grupos específicos: os campos
+ * principais (base, alíquota e valor de CBS, IBS estadual e municipal) já são conferidos à parte. */
+
+// Grupos que só agrupam os campos principais (não são grupos específicos)
+const GRUPOS_PRINCIPAIS = new Set(["gIBSCBS", "gIBSUF", "gIBSMun", "gCBS"]);
+// Nome, para a tela, de cada grupo do leiaute (NT 2025.002)
+const NOME_GRUPO = {
+  gIBSUF: "IBS estadual", gIBSMun: "IBS municipal", gCBS: "CBS", gDif: "diferimento", gDevTrib: "devolução de tributo",
+  gRed: "redução de alíquota", gTribRegular: "tributação regular", gTribCompraGov: "compra governamental",
+  gCredPresOper: "crédito presumido", gIBSCredPres: "crédito presumido do IBS", gCBSCredPres: "crédito presumido da CBS",
+  gMono: "monofasia", gMonoPadrao: "monofasia padrão", gMonoReten: "monofasia com retenção", gMonoRet: "monofasia retida antes",
+  gMonoDif: "diferimento da monofasia", gEstornoCred: "estorno de crédito", gAjusteCompet: "ajuste de competência",
+  gCredPresIBSZFM: "crédito presumido do IBS (ZFM)", gTransfCred: "transferência de crédito",
+};
+// Campo que diz se o grupo vale: sem redução (pRedAliq 0) ou sem diferimento (pDif 0), o grupo não conta
+const INDICADOR_DO_GRUPO = { gRed: "pRedAliq", gDif: "pDif" };
+const nomeCaminho = (c) => c.split("/").filter((p) => p !== "gIBSCBS").map((p) => NOME_GRUPO[p] || p).join(" › ");
+const ehEspecifico = (caminho) => caminho.split("/").slice(0, -1).some((p) => p.startsWith("g") && !GRUPOS_PRINCIPAIS.has(p));
+
+/** Campos dos grupos específicos de um elemento IBSCBS do XML: { "gIBSCBS/gIBSUF/gDif/pDif": "1.00", ... }. */
+function gruposDoXml(ib) {
+  const r = {};
+  const andar = (el, caminho) => {
+    const filhos = [...el.children];
+    if (!filhos.length) { if (ehEspecifico(caminho)) r[caminho] = el.textContent.trim(); return; }
+    for (const f of filhos) andar(f, caminho ? `${caminho}/${f.localName}` : f.localName);
+  };
+  if (ib) andar(ib, "");
+  return r;
+}
+
+/** Os mesmos campos no JSON da calculadora oficial (tribCalc.IBSCBS), sem as memórias de cálculo. */
+function gruposDoJson(o) {
+  const r = {};
+  const andar = (v, caminho) => {
+    if (v === null || v === undefined) return;
+    if (Array.isArray(v)) { v.forEach((x) => andar(x, caminho)); return; }
+    if (typeof v === "object") { for (const [k, x] of Object.entries(v)) if (k !== "memoriaCalculo") andar(x, caminho ? `${caminho}/${k}` : k); return; }
+    if (ehEspecifico(caminho)) r[caminho] = String(v);
+  };
+  andar(o, "");
+  return r;
+}
+
+/** Compara os grupos específicos: o que diverge, e os grupos que só a nota traz (a calculadora não calculou). */
+function compararGrupos(nota, oficial) {
+  const div = [], soNota = new Set();
+  const grupoDe = (c) => c.split("/").slice(0, -1).join("/");
+  // grupo zerado não conta como presente: a calculadora devolve gRed com pRedAliq 0 (e a alíquota efetiva cheia)
+  // quando não há redução, e gDif com pDif 0 quando não há diferimento; nos outros, todos os valores zerados
+  const zerado = (m, g) => {
+    const campos = Object.entries(m).filter(([c]) => grupoDe(c) === g);
+    const ind = INDICADOR_DO_GRUPO[g.split("/").pop()];
+    if (ind) return campos.every(([c, v]) => c.split("/").pop() !== ind || Number(v) === 0);
+    return campos.every(([c, v]) => !/^[pv]/.test(c.split("/").pop()) || Number(v) === 0);
+  };
+  const gruposOficiais = new Set(Object.keys(oficial).map(grupoDe));
+  const gruposDaNota = new Set(Object.keys(nota).map(grupoDe));
+  for (const [c, vn] of Object.entries(nota)) {
+    if (!gruposOficiais.has(grupoDe(c))) { if (!zerado(nota, grupoDe(c))) soNota.add(nomeCaminho(grupoDe(c))); continue; }
+    if (!(c in oficial)) continue; // campo que a calculadora não devolve neste grupo
+    const vo = oficial[c], a = Number(vn), b = Number(vo);
+    const igual = vn !== "" && vo !== "" && !Number.isNaN(a) && !Number.isNaN(b) && /^[pv]/.test(c.split("/").pop())
+      ? Math.abs(a - b) <= TOLERANCIA : vn === vo;
+    if (!igual) div.push(`${nomeCaminho(c)}: nota ${vn}, oficial ${vo}`);
+  }
+  for (const g of gruposOficiais) {
+    if (!gruposDaNota.has(g) && !zerado(oficial, g)) {
+      const campos = Object.entries(oficial).filter(([c]) => grupoDe(c) === g).map(([c, v]) => `${c.split("/").pop()} ${v}`).join(", ");
+      div.push(`${nomeCaminho(g)}: a calculadora oficial calcula (${campos}) e a nota não traz`);
+    }
+  }
+  return { div, soNota: [...soNota] };
+}
+
 /** Monta a operação para a calculadora oficial a partir da nota e das bases oficiais. O local da operação vem da
  *  tela (a nota aberta) ou, no lote, da própria nota. */
 function operacaoDaNfe(n, aliq, bases, local = localDaTela(n)) {
   const c = n.cab, ano = anoDe(c.dhEmi);
   const itens = n.itens.map((x, k) => {
     const item = { numero: k + 1, ncm: x.ncm, cst: x.ibscbs?.cst || "000", cClassTrib: x.ibscbs?.cClassTrib || "000001" };
+    if (x.ibscbs?.tribRegular?.cst) item.tributacaoRegular = { cst: x.ibscbs.tribRegular.cst, cClassTrib: x.ibscbs.tribRegular.cClassTrib };
     if (x.qCom) { item.quantidade = x.qCom; item.unidade = (x.uCom || "UN").slice(0, 6).toUpperCase(); }
     item.baseCalculo = bases[k].rg;
     if (aliq) item.aliquotasNominais = { cbs: aliq.cbs, ibsEstadual: aliq.ibsEstadual, ibsMunicipal: aliq.ibsMunicipal };
@@ -232,8 +317,10 @@ function operacaoDaNfe(n, aliq, bases, local = localDaTela(n)) {
     }
     return item;
   });
-  return { id: "conferencia-" + (c.chave || Date.now()), versao: "1.0.0", dhFatoGerador: c.dhEmi, tpDoc: c.modelo,
+  const op = { id: "conferencia-" + (c.chave || Date.now()), versao: "1.0.0", dhFatoGerador: c.dhEmi, tpDoc: c.modelo,
     municipio: Number(local.mun), uf: local.uf, itens };
+  if (c.compraGov?.tpEnteGov) op.gCompraGov = { tpEnteGov: Number(c.compraGov.tpEnteGov), tpOperGov: Number(c.compraGov.tpOperGov || 1) };
+  return op;
 }
 const localDaTela = (n) => ({ uf: $("#op-uf").value || n.cab.local.uf, mun: $("#op-mun").value || n.cab.local.mun });
 
@@ -304,8 +391,10 @@ async function conferenciaRegular(n, aliq, local = localDaTela(n)) {
       if (x.is && of.vIS !== null) cmp("Imposto Seletivo", x.is.vIS, of.vIS);
       if (x.ibscbs.cClassTrib && o.tribCalc?.IBSCBS?.cClassTrib && x.ibscbs.cClassTrib !== o.tribCalc.IBSCBS.cClassTrib) div.push(`Classificação: nota ${x.ibscbs.cClassTrib}, oficial ${o.tribCalc.IBSCBS.cClassTrib}`);
     }
+    const grupos = !erros.length && nota ? compararGrupos(x.ibscbs.grupos || {}, gruposDoJson(o.tribCalc?.IBSCBS)) : { div: [], soNota: [] };
+    div.push(...grupos.div);
     const situacao = erros.length ? "erro" : !nota ? "sem-destaque" : div.length ? "diverge" : "confere";
-    return { k: k + 1, x, nota, of, erros, div, situacao, avisos: bases[k].avisos };
+    return { k: k + 1, x, nota, of, erros, div, situacao, avisos: bases[k].avisos, naoConferidos: grupos.soNota };
   });
   return { linhas, enviado: operacao, recebido: r.corpo, aliq, em: new Date().toISOString() };
 }
@@ -360,10 +449,12 @@ function renderizarConferencia({ linhas, simples }) {
         <tr class="sit-${l.situacao}"><td>${l.k}</td><td>${esc(l.x.xProd)}</td><td><code>${esc(l.x.ncm)}</code> · <code>${esc(l.x.ibscbs?.cClassTrib || "000001")}</code></td>
           ${cel(l.nota?.vBC, l.of.vBC, !!l.nota)}${cel(l.nota?.vCBS, l.of.vCBS, !!l.nota)}${cel(l.nota?.vIBS, l.of.vIBS, !!l.nota)}${cel(l.x.is?.vIS ?? null, l.of.vIS, !!l.x.is)}
           <td><span class="selo-nfe ${l.situacao}">${NOME_SITUACAO[l.situacao]}</span></td></tr>
-        ${l.erros.length || l.div.length ? `<tr class="sit-detalhe"><td></td><td colspan="11">${l.erros.map((e) => `<strong>${esc(e.code || "")}</strong> ${esc(e.detail || e.title || "")}`).join("<br>")}${l.div.map(esc).join(" · ")}</td></tr>` : ""}`).join("")}
+        ${l.erros.length || l.div.length ? `<tr class="sit-detalhe"><td></td><td colspan="11">${l.erros.map((e) => `<strong>${esc(e.code || "")}</strong> ${esc(e.detail || e.title || "")}`).join("<br>")}${l.div.map(esc).join(" · ")}</td></tr>` : ""}
+        ${l.naoConferidos?.length ? `<tr class="sit-detalhe nao-conferido"><td></td><td colspan="11">Na nota, sem cálculo da calculadora oficial para comparar: ${l.naoConferidos.map(esc).join(" · ")}</td></tr>` : ""}`).join("")}
       </tbody></table></div>
     ${(() => { const av = [...new Set(linhas.flatMap((l) => l.avisos))]; return av.length
       ? `<details class="nfe-avisos"><summary>Avisos da calculadora oficial sobre a base (${av.length})</summary><ul>${av.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></details>` : ""; })()}
+    <p class="nota">Além da base e dos valores, a conferência compara os grupos específicos do item (diferimento, devolução de tributo, redução de alíquota, tributação regular, compra governamental, crédito presumido, monofasia, estorno de crédito, ajuste de competência) quando a calculadora oficial também os calcula. Os que só a nota traz aparecem como "sem cálculo para comparar", sem contar como divergência.</p>
     <p class="nota">A calculadora oficial monta a base de cada item com os valores da própria nota (produto, frete, seguro, outras despesas, desconto, ICMS, PIS/Cofins quando vigentes...) e calcula CBS, IBS e Imposto Seletivo pelas regras da data de emissão. Diferenças de até 1 centavo são tratadas como arredondamento.</p>`;
 }
 
@@ -475,7 +566,7 @@ function exportarConferenciaCsv() {
   for (const l of c.linhas) {
     linhas.push([l.k, l.x.xProd, l.x.ncm, l.x.ibscbs?.cClassTrib || "", csvNum(l.nota?.vBC), csvNum(l.of.vBC), csvNum(l.nota?.vCBS), csvNum(l.of.vCBS),
       csvNum(l.nota?.vIBS), csvNum(l.of.vIBS), csvNum(l.x.is?.vIS), csvNum(l.of.vIS), NOME_SITUACAO[l.situacao],
-      [...l.erros.map((e) => `${e.code || ""} ${e.detail || e.title || ""}`.trim()), ...l.div].join(" | ")]);
+      [...l.erros.map((e) => `${e.code || ""} ${e.detail || e.title || ""}`.trim()), ...l.div, ...(l.naoConferidos || []).map((g) => "sem cálculo oficial: " + g)].join(" | ")]);
   }
   baixarCsv(`conferencia-nfe-${estado.nfe.cab.numero || "nota"}.csv`, linhas);
 }
@@ -697,7 +788,7 @@ function exportarLoteCsv() {
       linhas.push([x.arquivo, ...nota, NOME_SITUACAO[x.situacao], l.k, l.x.xProd, l.x.ncm, l.x.ibscbs?.cClassTrib || "",
         csvNum(l.nota?.vBC), csvNum(l.of.vBC), csvNum(l.nota?.vCBS), csvNum(l.of.vCBS), csvNum(l.nota?.vIBS), csvNum(l.of.vIBS),
         csvNum(l.x.is?.vIS), csvNum(l.of.vIS), NOME_SITUACAO[l.situacao],
-        [...l.erros.map((e) => `${e.code || ""} ${e.detail || e.title || ""}`.trim()), ...l.div].join(" | ")]);
+        [...l.erros.map((e) => `${e.code || ""} ${e.detail || e.title || ""}`.trim()), ...l.div, ...(l.naoConferidos || []).map((g) => "sem cálculo oficial: " + g)].join(" | ")]);
     }
   }
   baixarCsv(`conferencia-lote-${L.em.slice(0, 10)}.csv`, linhas);

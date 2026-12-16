@@ -476,3 +476,4 @@ td.diverge { background: var(--ambar-claro); color: var(--ambar); }
 @media (prefers-reduced-motion: reduce) { .ponte-destaque { animation: none; outline: 3px solid var(--fiscal); } }
 #nfe-lote { margin: .5rem 0 1rem; }
 .tab-lote td:first-child { max-width: 16rem; overflow-wrap: anywhere; }
+.sit-detalhe.nao-conferido td { color: var(--tinta-2); font-style: italic; }

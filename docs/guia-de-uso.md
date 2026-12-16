@@ -218,6 +218,10 @@ As alíquotas usadas são as de **referência** para a data da nota, não as da 
 
 **Baixar planilha (CSV)** gera a conferência numa planilha (separador `;`), e **Ver JSON** mostra exatamente o que foi enviado e recebido da calculadora oficial. É útil para homologar o cálculo de um sistema emissor: emita notas de teste, abra os XMLs aqui e veja onde o sistema diverge da calculadora oficial.
 
+### Grupos específicos
+
+Além da base e dos valores, a conferência compara os grupos específicos de cada item: diferimento, devolução de tributo, redução de alíquota, tributação regular, compra governamental, crédito presumido, monofasia, estorno de crédito e ajuste de competência. Um campo diferente, ou um grupo que a calculadora oficial calcula e a nota não traz, conta como divergência. Um grupo que só a nota traz (a calculadora oficial não calcula, por exemplo, devolução de tributo) aparece embaixo do item como "sem cálculo da calculadora oficial para comparar" e não conta como divergência. Notas de compra governamental (grupo `gCompraGov` da identificação) e itens com tributação regular são calculados com esses dados.
+
 ### Várias notas de uma vez
 
 **Conferir várias notas** recebe vários XMLs de uma vez, ou um arquivo `.zip` com eles (até 500 notas por lote; arquivos que não são `.xml` dentro do `.zip` são ignorados). Cada nota é conferida como acima, mas com a **própria** data, o **próprio** local e, de 2027 em diante, as alíquotas de referência da base oficial para aquela data e aquele local (o quadro *Alíquotas da conferência* não vale para o lote). Em notas do Simples, o CRT de cada nota decide o regime, e a receita dos últimos 12 meses e a atividade vêm do painel *Quem emite a nota*. O painel e os itens da tela não mudam.

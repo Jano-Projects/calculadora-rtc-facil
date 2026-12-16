@@ -30,8 +30,21 @@
 O XML é lido no navegador (`web/nfe.js`). Para cada item, a tela:
 
 1. chama `POST /api/calculadora/base-calculo/base-calculo-unificada` com os componentes da nota (`vProd`, `vFrete`, `vSeg`, `vOutro`, `vDesc`, `vII`, `vPIS`, `vCOFINS`, `vICMS`, `vICMSUFDest`, `vFCP`, `vFCPUFDest`, `vICMSMono`, `vISSQN`, `vIS`), o ano de emissão e o modelo (55 ou 65). A calculadora oficial devolve a base de CBS e IBS (`baseRG`) e a do Imposto Seletivo (`baseIS`), aplicando a vigência de cada componente;
-2. manda a operação para `POST /api/calculadora/observabilidade/regime-geral` com `tpDoc`, a data e o local da nota, o CST e a classificação de cada item e essas bases. Nos itens com Imposto Seletivo, envia o grupo `impostoSeletivo` com a base do IS e o valor informado na nota, e a calculadora troca o informado pelo que ela calcula;
-3. compara base, CBS, IBS e Imposto Seletivo com o que a nota destacou, aceitando até 1 centavo de diferença (`TOLERANCIA` em `web/nfe.js`).
+2. manda a operação para `POST /api/calculadora/observabilidade/regime-geral` com `tpDoc`, a data e o local da nota, o CST e a classificação de cada item e essas bases. Se a nota traz compra governamental (`ide/gCompraGov`), a operação leva o `gCompraGov` (ente e tipo de operação); se o item traz tributação regular (`gTribRegular`), leva o `tributacaoRegular` com o CST e a classificação de lá. Nos itens com Imposto Seletivo, envia o grupo `impostoSeletivo` com a base do IS e o valor informado na nota, e a calculadora troca o informado pelo que ela calcula;
+3. compara base, CBS, IBS e Imposto Seletivo com o que a nota destacou, aceitando até 1 centavo de diferença (`TOLERANCIA` em `web/nfe.js`);
+4. compara os **grupos específicos** do item: diferimento (`gDif`), devolução de tributo (`gDevTrib`), redução (`gRed`), tributação regular (`gTribRegular`), compra governamental (`gTribCompraGov`), crédito presumido (`gCredPresOper`, `gIBSCredPres`, `gCBSCredPres`), monofasia (`gMono…`), estorno de crédito, ajuste de competência e crédito presumido da ZFM. A nota (XML) e a resposta da calculadora (JSON) usam os mesmos nomes, então os dois lados viram listas "caminho → valor" (`gruposDoXml`, `gruposDoJson`) e são comparados campo a campo (`compararGrupos`):
+   - campo dos dois lados com valor diferente: **diverge**;
+   - grupo que a calculadora calcula e a nota não traz: **diverge**;
+   - grupo que só a nota traz: aparece como "sem cálculo da calculadora oficial para comparar", sem contar como divergência (a calculadora não calcula, por exemplo, devolução de tributo nem estorno de crédito);
+   - grupo zerado não conta: a calculadora devolve `gRed` com `pRedAliq` 0 quando não há redução, e `gDif` com `pDif` 0 quando não há diferimento.
+
+### Testes com XMLs públicos
+
+`bash dev/baixar_xml_publicos.sh` baixa para `dados/xml-publicos/` os XMLs de teste da própria calculadora oficial (`ReceitaFederal/calculadora-rtc-regime-regular`, licença MIT) e as notas de exemplo do leiaute do sped-nfe. Nada disso entra no repositório. Com essa pasta, o teste de tela (`dev/teste_tela.py`):
+
+- abre as notas públicas e confere que os grupos específicos são lidos;
+- confere que o XML que a calculadora gera (`entradas/xml/nfe.xml`) bate com o JSON de onde ele saiu, e que um valor mudado, um grupo faltando e um grupo a mais dão o resultado esperado;
+- com a calculadora oficial de verdade (`--motor-real`, no workflow do motor oficial), calcula os cenários de teste dela (diferimento, redução, monofasia, tributação regular, compras governamentais), pede o XML a ela (`POST /api/calculadora/xml/generate?tipo=nfe`), monta uma NF-e com esses grupos e confere: tem de dar "confere" em todos os itens. Com um valor de grupo mudado, tem de divergir.
 
 Numa nota emitida antes de 2 de fevereiro de 2027, o grupo `impostoSeletivo` vai com alíquota zero (MP 1.399/2026, art. 19).
 

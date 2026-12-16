@@ -1,6 +1,15 @@
 # Mudanças
 
-## Não lançado
+## 1.18.0 — 2026-12-16
+
+- **Conferência de NF-e: grupos específicos do IBS e da CBS.** Além da base e dos valores, a conferência compara campo a campo os grupos de diferimento, devolução de tributo, redução de alíquota, tributação regular, compra governamental, crédito presumido, monofasia, estorno de crédito, ajuste de competência e crédito presumido da ZFM.
+  - Um campo diferente, ou um grupo que a calculadora oficial calcula e a nota não traz, conta como divergência.
+  - Um grupo que só a nota traz aparece como "sem cálculo da calculadora oficial para comparar", sem divergir.
+  - A operação enviada à calculadora passa a levar a compra governamental (`ide/gCompraGov`) e a tributação regular (`gTribRegular`) da nota.
+  - Os CSVs da conferência e do lote trazem esses detalhes.
+- **Testes com XMLs públicos.** `dev/baixar_xml_publicos.sh` baixa os XMLs de teste da calculadora oficial e as notas de exemplo do sped-nfe, que não entram no repositório.
+  - O teste de tela abre as notas públicas e confere a comparação com o XML que a própria calculadora gera.
+  - No workflow do motor oficial, o teste calcula os cenários de teste dela (diferimento, redução, monofasia, tributação regular, compras governamentais), monta notas com o XML gerado por ela e exige "confere"; com um valor mudado, exige divergência.
 
 - Por dentro: `web/app.js` (quase 1.900 linhas) foi dividido por assunto em `app.js` (base da tela), `itens.js` (itens, requisição, resposta e a aba Calcular nota), `comparar.js` (Comparar datas e Antes e depois) e `inicio.js` (Consultar, arquivos e inicialização). Os arquivos continuam sem build e dividem o mesmo escopo, na ordem do `index.html`. Para quem usa, nada muda.
 

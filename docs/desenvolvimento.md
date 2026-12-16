@@ -22,6 +22,7 @@ dev/gerar_banco_dev.sh                          gera o banco SQLite a partir dos
 dev/gerar_relacao_dev.py                        gera a relação NCM × classificação a partir desse banco
 dev/teste_fumaca.sh                             sobe o painel com o motor simulado e faz chamadas reais
 dev/teste_tela.py                               usa as abas num navegador sem janela (Playwright)
+dev/baixar_xml_publicos.sh                      XMLs públicos com os grupos novos do IBS e da CBS, para o teste de tela
 dev/conferir_parametros.py                      avisa parâmetro legal vencido e texto com valor antigo
 .github/workflows/                              CI
 ```

@@ -154,6 +154,8 @@ jobs:
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
+      - name: XMLs públicos com os grupos novos do IBS e da CBS (calculadora oficial e sped-nfe)
+        run: bash dev/baixar_xml_publicos.sh
       - uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository

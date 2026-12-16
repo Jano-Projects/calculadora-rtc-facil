@@ -65,6 +65,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: XMLs públicos com os grupos novos do IBS e da CBS (calculadora oficial e sped-nfe)
+        run: bash dev/baixar_xml_publicos.sh
       - name: Navegador para o teste de tela
         run: |
           pip install playwright
