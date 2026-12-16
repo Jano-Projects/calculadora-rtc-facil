@@ -11,6 +11,10 @@ dev/notas-da-versao.py                          notas da página de Releases, ti
 app/CalculadoraRTC.java                         gerenciador: atualização, motor, proxy, servidor web
 web/                                            front-end (HTML, CSS e JS puros, sem build)
 web/parametros.js                               parâmetros legais que a base oficial não traz, com fonte e data
+web/app.js                                      base da tela: estado salvo, chamadas, painel, operação, classificações
+web/itens.js                                    itens da nota, requisição, resposta e a aba Calcular nota
+web/comparar.js                                 abas Comparar datas e Antes e depois
+web/inicio.js                                   aba Consultar, arquivos e exportação, inicialização
 web/nfe.js                                      leitura do XML de NF-e/NFC-e e conferência
 web/exemplos/                                   nota fiscal de exemplo (fictícia)
 dev/motor_simulado.py                           motor falso para trabalhar no front sem compilar o oficial
@@ -30,8 +34,8 @@ Todo o código é comentado em português: cada função diz o que faz e por qu�
 
 1. **`iniciar.sh`** (ou `scripts/iniciar.ps1`): como o Java portátil é baixado, renovado e iniciado.
 2. **`app/CalculadoraRTC.java`**, de cima para baixo: `main` → `prepararNaInicializacao` → `verificarEAtualizar` → `instalarVersao` (baixar, gerar o banco, compilar) → `trocarMotor` → `tratarProxy`. É o ciclo de vida do motor oficial.
-3. **`web/app.js`**: comece por `montarOperacao` (o JSON enviado à calculadora oficial, com a estrutura comentada) e `interpretar` (onde fica cada valor na resposta). Depois, `aliquotasReferencia` e `ESTIMATIVAS` (alíquotas de 2027 em diante) e o bloco do Imposto Seletivo (`INICIO_IS`, `sugestaoIS2027`). Os números que esses trechos usam vêm de `web/parametros.js`.
-4. **Aba *Antes e depois*** (`web/app.js`, a partir do comentário "antes e depois da reforma"): as fórmulas dos tributos de hoje e `tributosAtuais`.
+3. **`web/itens.js`**: comece por `montarOperacao` (o JSON enviado à calculadora oficial, com a estrutura comentada) e `interpretar` (onde fica cada valor na resposta). Depois, em `web/app.js`, `aliquotasReferencia` e `ESTIMATIVAS` (alíquotas de 2027 em diante) e, de volta em `web/itens.js`, o bloco do Imposto Seletivo (`INICIO_IS`, `sugestaoIS2027`). Os números que esses trechos usam vêm de `web/parametros.js`.
+4. **Aba *Antes e depois*** (`web/comparar.js`, a partir do comentário "antes e depois da reforma"): as fórmulas dos tributos de hoje e `tributosAtuais`.
 5. **`web/simples.js`**: as tabelas do Simples da LC 214/2025 (`ANEXOS_SN`), a alíquota efetiva e a partilha (`aliquotaEfetivaSN`, `partilhaSN`, `simplesNoAno`), o painel *Quem emite a nota* e `calcularNota`, que decide entre a calculadora do regime regular e a do Simples.
 6. **`web/nfe.js`**: leitura do XML (`lerNfe`), base oficial de cada item (`basesOficiais`) e a conferência (`conferirNfe`).
 7. **`dev/motor_simulado.py`**: uma versão simplificada das contas da calculadora oficial, boa para entender a lógica sem ler o código Java dela.

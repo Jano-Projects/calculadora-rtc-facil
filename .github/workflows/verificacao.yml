@@ -27,6 +27,9 @@ jobs:
         run: |
           node --check web/parametros.js
           node --check web/app.js
+          node --check web/itens.js
+          node --check web/comparar.js
+          node --check web/inicio.js
           node --check web/exemplos.js
           node --check web/nfe.js
           node --check web/simples.js

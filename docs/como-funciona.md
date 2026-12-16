@@ -47,8 +47,8 @@ Toda conta de CBS, IBS e Imposto Seletivo é da calculadora oficial. A tela acre
 |---|---|---|
 | CBS de 10,4% e IBS de 0,05% + 0,05% de 2027 em diante | `cbsReferencia` e `ibs20272028` em `web/parametros.js`; `ESTIMATIVAS` em `web/app.js` | A base oficial não traz a referência desses anos e a API exige as alíquotas. Cada ano que o Senado fixar ganha uma linha em `cbsReferencia.anos`, com a fonte |
 | IS de 2,6% (2202.10.00) e 4,2% (2203) | `impostoSeletivo.sugestoes` em `web/parametros.js` | A base oficial traz o IS sem alíquota; a MP 1.399/2026 fixou essas |
-| IS zero de 1º/1 a 1º/2/2027 | `impostoSeletivo.inicio` em `web/parametros.js` (usado como `INICIO_IS` em `web/app.js` e `web/nfe.js`) | A MP só produz efeitos em 2/2/2027; a base oficial começa em 1º/1 |
-| Tributos de hoje, ICMS por estado | aba *Antes e depois*, em `web/app.js` | A calculadora oficial não calcula PIS/Cofins, ICMS, ISS nem IPI |
+| IS zero de 1º/1 a 1º/2/2027 | `impostoSeletivo.inicio` em `web/parametros.js` (usado como `INICIO_IS` em `web/itens.js` e `web/nfe.js`) | A MP só produz efeitos em 2/2/2027; a base oficial começa em 1º/1 |
+| Tributos de hoje, ICMS por estado | aba *Antes e depois*, em `web/comparar.js` | A calculadora oficial não calcula PIS/Cofins, ICMS, ISS nem IPI |
 | Alíquota efetiva e partilha do Simples, DAS da nota | `web/simples.js` (tabelas da LC 214/2025) | A calculadora do Simples recebe as alíquotas efetivas prontas (o PGDAS as calcula) e não calcula o DAS |
 
 ## Por que assim

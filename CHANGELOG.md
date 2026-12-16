@@ -1,5 +1,9 @@
 # Mudanças
 
+## Não lançado
+
+- Por dentro: `web/app.js` (quase 1.900 linhas) foi dividido por assunto em `app.js` (base da tela), `itens.js` (itens, requisição, resposta e a aba Calcular nota), `comparar.js` (Comparar datas e Antes e depois) e `inicio.js` (Consultar, arquivos e inicialização). Os arquivos continuam sem build e dividem o mesmo escopo, na ordem do `index.html`. Para quem usa, nada muda.
+
 ## 1.17.1 — 2026-12-15
 
 - **Correção (lote de NF-e):** com várias notas conferidas ao mesmo tempo, o motor às vezes fechava uma conexão reaproveitada, e a nota aparecia como *Não conferida* ("header parser received no bytes"). O painel agora repete a conta uma vez numa conexão nova (os cálculos não mudam nada no motor), o lote tenta de novo uma nota quando o motor responde 502/503, e são conferidas duas notas por vez, não três.
