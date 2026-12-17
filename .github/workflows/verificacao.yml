@@ -29,6 +29,8 @@ jobs:
           node --check web/app.js
           node --check web/itens.js
           node --check web/comparar.js
+          node --check web/tributos.js
+          node --check web/locais.js
           node --check web/inicio.js
           node --check web/exemplos.js
           node --check web/nfe.js

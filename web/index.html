@@ -56,17 +56,40 @@
           <span class="escopo local">só nesta aba</span> data e alíquotas
         </p>
         <fieldset class="bloco">
-          <legend>Local da operação <span class="escopo comum">vale em todas as abas</span></legend>
+          <legend>De onde sai e para onde vai <span class="escopo comum">vale em todas as abas</span></legend>
           <div class="campos">
             <label class="caixa">
-              <span>UF</span>
+              <span>UF de destino</span>
               <select id="op-uf"></select>
             </label>
             <label class="caixa larga">
-              <span>Município</span>
+              <span>Município de destino (entrega ou prestação)</span>
               <select id="op-mun"></select>
             </label>
           </div>
+          <div class="campos campos-origem">
+            <label class="caixa"><span>UF de origem (quem vende)</span><select id="op-uf-orig"></select></label>
+            <label class="caixa larga" id="op-mun-orig-caixa" hidden><span>Município de origem</span><select id="op-mun-orig"></select></label>
+          </div>
+          <div class="campos campos-origem" id="op-icms-campos" hidden>
+            <label class="caixa larga"><span>Quem compra</span>
+              <select id="op-cliente">
+                <option value="revenda">Empresa, para revender ou industrializar</option>
+                <option value="uso">Empresa contribuinte do ICMS, para uso, consumo ou ativo</option>
+                <option value="final">Consumidor final, sem inscrição estadual</option>
+              </select></label>
+            <label class="caixa"><span>Mercadoria</span>
+              <select id="op-mercadoria"><option value="nacional">Nacional</option><option value="importada">Importada, ou com mais de 40% importado</option></select></label>
+          </div>
+          <ul id="op-resumo" class="op-resumo" aria-live="polite"></ul>
+          <details class="op-proprias"><summary>Alíquotas próprias deste estado e município</summary>
+            <p class="nota">Não há tabela nacional de ISS por município, e as leis de IBS de cada lugar ainda vão sair. O que você informar fica guardado neste navegador para o local e volta quando ele for escolhido de novo. Vazio: ISS de 5% e IBS estimado.</p>
+            <div class="campos">
+              <label class="caixa"><span id="op-prop-iss-rot">ISS %</span><input type="number" id="op-prop-iss" step="0.01" min="2" max="5" placeholder="2 a 5"></label>
+              <label class="caixa estreita"><span>IBS no ano</span><select id="op-prop-ano"></select></label>
+              <label class="caixa"><span id="op-prop-uf-rot">IBS do estado %</span><input type="number" id="op-prop-uf" step="0.01" min="0"></label>
+              <label class="caixa"><span id="op-prop-mun-rot">IBS do município %</span><input type="number" id="op-prop-mun" step="0.01" min="0"></label>
+            </div></details>
         </fieldset>
 
         <fieldset class="bloco" id="bloco-emitente">
@@ -214,16 +237,18 @@
 
     <div class="calcular-barra">
       <button class="btn btn-grande" id="btn-comparar">Comparar</button>
+      <button class="btn btn-sec" id="btn-linha-tempo" type="button">Ver ano a ano (2026 a 2033)</button>
       <button class="btn btn-sec" id="btn-cmp-csv">Baixar planilha (CSV)</button>
       <button class="btn btn-sec" data-imprimir>Imprimir ou salvar PDF</button>
       <button class="btn btn-sec" data-link>Copiar link</button>
       <span class="calc-status" id="cmp-status" aria-live="polite"></span>
     </div>
     <div id="cmp-resultado"></div>
+    <div id="cmp-linha-tempo"></div>
     <aside class="aviso-leitura">
       <h3>Como ler a comparação</h3>
       <p><strong>Simples Nacional:</strong> em 2026 a nota do Simples não destaca CBS nem IBS. De 2027 em diante, dentro do DAS, ela destaca a CBS e o IBS do Simples, que são uma <em>parte</em> da guia (a que antes era PIS/Cofins), e não um imposto a mais. Por isso cada cartão mostra também o DAS da nota: compare os dois.</p>
-      <p>A calculadora oficial mostra só os <strong>tributos novos</strong> (CBS, IBS e Imposto Seletivo). PIS, Cofins, ICMS, ISS e IPI não aparecem. Em 2026 a CBS e o IBS são de teste e compensados com PIS/Cofins. Em 2027 a CBS substitui o PIS e a Cofins. Por isso, o aumento que aparece aqui não é, sozinho, o aumento de preço para o consumidor.</p>
+      <p>CBS, IBS e Imposto Seletivo vêm da calculadora oficial. ICMS, ISS, PIS/Cofins e IPI são <strong>estimados</strong> sobre o mesmo valor líquido, com as alíquotas da aba Antes e depois (onde você pode ajustá-las). O valor de cada item é tratado como valor <em>sem tributos</em>. Em 2026 a CBS e o IBS são de teste e compensados com PIS/Cofins. Em 2027 a CBS substitui o PIS e a Cofins. Por isso, olhe a linha <strong>Todos os tributos</strong>, e não só a dos novos.</p>
       <p>O que é novo de verdade a partir de 2027 é o <strong>Imposto Seletivo</strong> (bebidas açucaradas, alcoólicas, cigarros, veículos...). Ele também entra na base da CBS e do IBS.</p>
     </aside>
   </section>
@@ -271,13 +296,14 @@
         (lucro real: PIS/Cofins não cumulativo, 9,25%; lucro presumido: cumulativo, 3,65%; Simples: PIS/Cofins e ICMS ou ISS dentro do DAS)</p>
       <div class="campos">
         <label class="caixa"><span>ICMS padrão % (<span id="ad-uf">UF</span>)</span><input type="number" id="ad-icms" step="0.01" min="0" max="40"></label>
-        <label class="caixa"><span>ISS dos serviços %</span><input type="number" id="ad-iss" step="0.01" min="0" max="5" value="5"></label>
+        <label class="caixa"><span>ISS dos serviços % (<span id="ad-iss-mun">município</span>)</span><input type="number" id="ad-iss" step="0.01" min="0" max="5" value="5"></label>
+        <label class="caixa larga"><span>ISS devido no município</span><select id="ad-iss-local"><option value="prestador">de quem presta o serviço (regra geral)</option><option value="prestacao">onde o serviço é prestado (obras, limpeza, vigilância e outras exceções da LC 116)</option></select></label>
       </div>
       <div class="campos">
         <label class="caixa larga"><span>ICMS de 2027 em diante (ponto em aberto na lei)</span>
           <select id="ad-icms-base">
             <option value="fora">CBS e IBS fora da base do ICMS (como em 2026)</option>
-            <option value="dentro">CBS e IBS dentro da base do ICMS (se os estados incluírem)</option>
+            <option value="dentro">CBS e IBS dentro da base do ICMS (entendimento de SP, MG, PR, PE, AL, DF, RS, ES e SC)</option>
           </select>
         </label>
       </div>
@@ -319,7 +345,7 @@
           </ul>
         </li>
         <li><strong>ICMS de 2027 em diante:</strong> a lei não diz expressamente se a CBS e o IBS entram na base do ICMS. Em 2026 não entram. O padrão supõe que continue assim; a outra opção mostra o efeito se os estados incluírem.</li>
-        <li><strong>O que não entra:</strong> tributos sobre a renda e a folha das empresas da cadeia (IRPJ, CSLL, INSS patronal), resíduos de etapas sem crédito, DIFAL, tributos de importação e taxas. Por isso os valores ficam abaixo dos "tributos aproximados" impressos nos cupons fiscais (Lei 12.741/2012).</li>
+        <li><strong>O que não entra:</strong> tributos sobre a renda e a folha das empresas da cadeia (IRPJ, CSLL, INSS patronal), resíduos de etapas sem crédito, DIFAL pago pelo comprador, tributos de importação e taxas. Por isso os valores ficam abaixo dos "tributos aproximados" impressos nos cupons fiscais (Lei 12.741/2012).</li>
       </ul>
     </aside>
   </section>
@@ -331,6 +357,7 @@
       <div class="nfe-abrir">
         <label class="btn">Abrir XML da NF-e ou NFC-e<input type="file" id="inp-nfe" accept=".xml,text/xml,application/xml" hidden></label>
         <label class="btn btn-sec" title="Escolha vários XMLs, ou um .zip com eles: cada nota é conferida e o resumo mostra quais conferem e quais divergem">Conferir várias notas<input type="file" id="inp-nfe-lote" accept=".xml,text/xml,application/xml,.zip,application/zip" multiple hidden></label>
+        <button class="btn btn-sec" id="btn-nfe-colar" type="button" title="Cole o XML copiado do navegador, do ERP ou de um e-mail">Colar XML</button>
         <button class="btn btn-sec" id="btn-nfe-exemplo">Usar uma nota de exemplo</button>
         <span class="calc-status" id="nfe-status" aria-live="polite"></span>
       </div>
@@ -338,6 +365,7 @@
       <div id="nfe-vazio">
         <p>Abra o XML de uma nota emitida para:</p>
         <ul>
+          <li>ver <strong>todos os tributos</strong> dela, antigos e novos, e o que muda entre as regras de 2026 e as de depois;</li>
           <li><strong>conferir</strong> se a CBS, o IBS e o Imposto Seletivo destacados batem com a calculadora oficial, item por item, incluindo a base de cálculo e a classificação tributária;</li>
           <li>levar os itens para as outras abas com os <strong>tributos de hoje que a nota traz</strong> (ICMS, PIS/Cofins, IPI, substituição tributária), em vez de estimativas.</li>
         </ul>
@@ -349,7 +377,13 @@
     </fieldset>
 
     <fieldset class="bloco" id="nfe-bloco-aliq">
-      <legend>Alíquotas da conferência <span class="escopo local">só nesta aba</span></legend>
+      <legend>Regras usadas na conferência</legend>
+      <div class="regra-modos" role="radiogroup" aria-label="Data das regras">
+        <label><input type="radio" name="nfe-modo" value="auto" checked> Automático <small>pela data de emissão; em nota de homologação montada para outro ano, pelas regras dele</small></label>
+        <label><input type="radio" name="nfe-modo" value="emissao"> Data de emissão</label>
+        <label><input type="radio" name="nfe-modo" value="data"> Outra data <input type="date" id="nfe-data-regra" aria-label="Data das regras" disabled></label>
+      </div>
+      <p id="nfe-regra-texto" class="regra-texto" aria-live="polite">Vale para a nota aberta e para o lote.</p>
       <div class="cmp-data" data-lado="nfe"><div class="cmp-aliq" id="nfe-aliq"><p class="cmp-sem-aliq">Abra uma nota.</p></div></div>
     </fieldset>
 
@@ -434,11 +468,20 @@
     </ol>
     <p>Os itens ficam guardados neste navegador. <strong>Salvar itens</strong> grava um arquivo; <strong>Abrir itens ou NF-e</strong> lê esse arquivo, um JSON da API oficial ou o XML de uma nota; <strong>Copiar link</strong> gera um endereço com a nota inteira dentro dele.</p>
 
+    <h3>De onde sai e para onde vai</h3>
+    <p>No painel da aba <em>Calcular nota</em>, informe o <strong>destino</strong> e, se for outro lugar, a <strong>origem</strong>. Cada tributo olha para um deles:</p>
+    <table class="tabela-ajuda"><thead><tr><th>Tributo</th><th>De quem é</th><th>O que muda de lugar para lugar</th></tr></thead><tbody>
+      <tr><td>ICMS (até 2032)</td><td>Estado de origem</td><td>Dentro do estado, a alíquota geral dele. Para outro estado, 7% ou 12% (4% se importada). Na venda a consumidor final, quem vende paga também o DIFAL ao estado de destino; na compra para uso ou consumo, quem paga é o comprador.</td></tr>
+      <tr><td>ISS (até 2032)</td><td>Em regra, município de quem presta</td><td>De 2% a 5%, por lei municipal. Informe a do município: ela fica guardada. Em obras, limpeza, vigilância e outras exceções, é do lugar do serviço.</td></tr>
+      <tr><td>IBS</td><td>Estado e município de destino</td><td>Igual no país todo até 2028. De 2029 em diante, cada um pode ter a sua alíquota.</td></tr>
+      <tr><td>CBS, PIS/Cofins, IPI, Imposto Seletivo</td><td>União</td><td>Nada.</td></tr></tbody></table>
+    <p><strong>Ver ano a ano</strong>, em <em>Comparar datas</em>, mostra a mesma venda de 2026 a 2033.</p>
+
     <h3>Comparar datas</h3>
-    <p>Calcula a mesma nota em duas datas (por exemplo, dezembro de 2026 e julho de 2027) e mostra a diferença de CBS, IBS e Imposto Seletivo, item a item. Serve para ver <em>como cada item passa a ser tributado</em>: se ganha redução, se paga Imposto Seletivo, quanto muda a alíquota efetiva. No Simples, cada data mostra também o DAS da nota, e o terceiro cartão mostra a diferença <em>no DAS</em>: dentro dele, a CBS de 2027 é a antiga parte do PIS/Cofins, e a guia não muda.</p>
+    <p>Calcula a mesma nota em duas datas (por exemplo, dezembro de 2026 e julho de 2027) e mostra lado a lado os tributos antigos (ICMS, ISS, PIS/Cofins, IPI) e os novos (CBS, IBS, Imposto Seletivo): o que sai, o que fica e o que entra. Embaixo, a diferença dos tributos novos, item a item. Serve para ver <em>como cada item passa a ser tributado</em>: se ganha redução, se paga Imposto Seletivo, quanto muda a alíquota efetiva. No Simples, cada data mostra também o DAS da nota, e o terceiro cartão mostra a diferença <em>no DAS</em>: dentro dele, a CBS de 2027 é a antiga parte do PIS/Cofins, e a guia não muda.</p>
 
     <h3>Antes e depois</h3>
-    <p>A única aba que mostra também os tributos de <strong>hoje</strong>. Ela trata o valor de cada item como o preço de venda atual e estima, a partir de alíquotas que você pode ajustar:</p>
+    <p>Parte do <strong>preço de venda</strong> de hoje (as outras abas partem do valor sem tributos) e estima o preço de depois. Trata o valor de cada item como o preço de venda atual e estima, a partir de alíquotas que você pode ajustar:</p>
     <ul>
       <li><strong>hoje:</strong> PIS/Cofins, ICMS ou ISS, FCP, IPI, PIS/Cofins monofásico e ICMS-ST, mais a CBS e o IBS de teste de 2026;</li>
       <li><strong>depois</strong> (na data que você escolher, de 2027 em diante): CBS, IBS e Imposto Seletivo pela calculadora oficial, mais o ICMS ou ISS que ainda existir naquele ano;</li>
@@ -454,6 +497,18 @@
       <li><strong>Erro:</strong> a calculadora oficial recusou o item (a linha mostra o motivo);</li>
       <li><strong>Sem destaque:</strong> a nota não traz CBS e IBS.</li>
     </ul>
+    <p><strong>Regras usadas.</strong> Uma nota pode ser emitida numa data com os parâmetros de outra, por exemplo um teste feito em dezembro de 2026 já com a CBS de 2027. A tela reconhece isso pelas alíquotas:</p>
+    <ul>
+      <li><strong>Automático:</strong> confere pela data de emissão. Se a nota é de <em>homologação</em> e as alíquotas são de um ano seguinte, confere pelas regras do primeiro dia útil dele (em 2027, 04/01). Nota de <em>produção</em> nunca muda de data sozinha: a tela só avisa, porque ali alíquota de outro ano é erro;</li>
+      <li><strong>Data de emissão</strong> ou <strong>Outra data:</strong> você decide. A data vale também para o lote e vai para as outras abas.</li>
+    </ul>
+    <p>Quando há mais de uma data possível, um cartão mostra o resultado em cada uma. O resultado traz ainda:</p>
+    <ul>
+      <li><strong>Todos os tributos da nota</strong>, antigos e novos, com a situação de cada um na data (em teste, vigente, extinto);</li>
+      <li><strong>Outros pontos:</strong> totais (vItem, vNFTot, vNF), valor líquido (NT 2026.008), PIS/Cofins ou IPI fora de hora, conta do ICMS, alíquota interestadual, DIFAL, CBS e IBS na base do ICMS e valor cobrado. <em>Corrigir</em> é regra publicada; <em>Confirmar</em> depende do fiscal. Essas conferências são desta tela, não da calculadora oficial;</li>
+      <li><strong>Tributos antigos e novos, lado a lado:</strong> a mesma venda, com o mesmo valor líquido, pelas regras de 2026 e pelas de depois. Se a nota não traz PIS/Cofins ou IPI de 2026, informe as alíquotas ali.</li>
+    </ul>
+    <p><strong>Colar XML</strong> aceita o texto copiado da tela do navegador, com os sinais de "-" que ele acrescenta.</p>
     <p><strong>Conferir várias notas</strong> recebe vários XMLs de uma vez (ou um arquivo .zip com eles, até 500 notas) e confere todas, cada uma com a própria data, o próprio local e, de 2027 em diante, as alíquotas de referência da base oficial. O resumo mostra quantas notas conferem e quantas divergem, com os totais de CBS e IBS da nota e da calculadora oficial; <strong>Ver itens</strong> abre uma nota com a conferência item por item. Os dois CSVs do lote trazem um item por linha ou uma nota por linha. O lote não fica salvo no navegador.</p>
     <p>É a aba para homologar um sistema emissor: emita notas de teste, abra os XMLs aqui e veja onde o sistema diverge. O XML é lido no navegador e não sai do computador.</p>
     <p>O <strong>CRT</strong> do emitente ajusta o painel Quem emite a nota. Nota do Simples (CRT 1 ou 2): em 2026, não há CBS e IBS a conferir; de 2027 em diante, dentro do DAS, a CBS e o IBS do Simples não vão no grupo IBSCBS da nota, e sim no Evento de Tributação do Simples Nacional (NT 2026.005). A aba calcula esses valores pela calculadora oficial do Simples (situação <em>Valor do Simples</em>). Acima do sublimite (CRT 2), o IBS é do regime regular e é conferido com o da nota. MEI (CRT 4) não tem CBS e IBS por nota.</p>
@@ -481,7 +536,7 @@
         <tr><td>Ver JSON</td><td>Exatamente o que foi enviado à calculadora oficial e o que ela respondeu. Útil para comparar com um sistema emissor.</td></tr>
       </tbody>
     </table>
-    <p><strong>O que a tela não mostra:</strong> nas abas <em>Calcular nota</em>, <em>Comparar datas</em> e <em>Conferir NF-e</em>, aparecem só os tributos novos. PIS, Cofins, ICMS, ISS e IPI, que continuam valendo em 2026 (e o ICMS e o ISS até 2032), não aparecem. Por isso o total não é o imposto do produto, e a diferença entre 2026 e 2027 não é aumento de preço. Para ver os dois lados, use <em>Antes e depois</em>. Nem ela mostra a carga tributária completa: tributos sobre a renda e a folha das empresas da cadeia ficam de fora.</p>
+    <p><strong>O que a tela não mostra:</strong> na aba <em>Calcular nota</em> aparecem só os tributos novos. PIS, Cofins, ICMS, ISS e IPI, que continuam valendo em 2026 (e o ICMS e o ISS até 2032), não aparecem ali. Para ver os dois lados, use <em>Comparar datas</em>, <em>Antes e depois</em> ou <em>Conferir NF-e</em>. Nenhuma mostra a carga tributária completa: tributos sobre a renda e a folha das empresas da cadeia ficam de fora.</p>
 
     <h2 id="aj-origem">De onde vem cada número</h2>
     <table class="tabela-ajuda">
@@ -492,7 +547,8 @@
         <tr><td>CBS de 10,4% em 2027</td><td>Alíquota de referência de 10,5% <strong>fixada pelo Senado</strong> em 09/12/2026, menos 0,1 ponto (LC 214, art. 347). Preenchida pela tela, porque a base oficial ainda não a traz.</td></tr>
         <tr><td>CBS de 2028 em diante</td><td><strong>Estimativa da tela</strong>, marcada como tal: a referência do último ano fixado (10,5%), até o Senado fixar a do ano (menos 0,1 ponto em 2028).</td></tr>
         <tr><td>IBS de 0,05% + 0,05% em 2027 e 2028</td><td>Fixado pela Emenda Constitucional 132. Preenchido pela tela, porque a base oficial não o traz.</td></tr>
-        <tr><td>IBS de 2029 em diante</td><td>Ainda sem valor publicado: <strong>você informa</strong>.</td></tr>
+        <tr><td>IBS de 2029 em diante</td><td><strong>Estimativa</strong>, até o Senado fixar: 18,7% de alíquota cheia (Comitê Gestor do IBS), em degraus de 10% ao ano até 2033, ou a alíquota própria do estado e do município que você informar.</td></tr>
+        <tr><td>ICMS por origem e destino, DIFAL</td><td><strong>Estimativa da tela</strong>: alíquota geral de cada estado na data, 4%, 7% ou 12% entre estados (Resoluções do Senado 22/1989 e 13/2012) e DIFAL pela base de cada estado (LC 190/2022).</td></tr>
         <tr><td>Imposto Seletivo de 2027</td><td>Medida Provisória 1.399/2026. A tela preenche 2,6% (bebidas açucaradas, NCM 2202.10.00) e 4,2% (cervejas de malte); nos outros produtos, você informa. Antes de 2 de fevereiro de 2027, zero (a MP só vale a partir daí).</td></tr>
         <tr><td>Sugestões de classificação pelo NCM</td><td>Base oficial (anexos da LC 214 vinculados a cada NCM).</td></tr>
         <tr><td>CBS e IBS do Simples (dentro do DAS)</td><td><strong>Calculadora oficial do Simples Nacional</strong> (da Receita), com as alíquotas efetivas que a tela calcula pelas tabelas da LC 214/2025 a partir da receita dos últimos 12 meses que <strong>você informa</strong>.</td></tr>
@@ -597,6 +653,17 @@
   </div>
 </dialog>
 
+<dialog id="dlg-colar" class="dlg" aria-labelledby="colar-titulo">
+  <form method="dialog" class="dlg-topo"><strong id="colar-titulo">Colar o XML da nota</strong><button class="btn btn-sec">Cancelar</button></form>
+  <div class="dlg-corpo">
+    <p>Cole o XML inteiro. Pode ser o texto copiado da tela do navegador: os sinais de "-" são tirados.</p>
+    <textarea id="colar-xml" rows="14" spellcheck="false" aria-label="XML da nota"></textarea>
+    <p id="colar-status" class="calc-status erro" aria-live="polite"></p>
+    <p class="nota">Serve para conferir. Para transmitir a nota, use o arquivo original: ao copiar da tela, o navegador junta espaços repetidos, e a assinatura deixa de valer.</p>
+    <div class="zerar-acoes"><button type="button" class="btn" id="btn-colar-abrir">Abrir a nota</button></div>
+  </div>
+</dialog>
+
 <dialog id="dlg-zerar" class="dlg dlg-estreito" aria-labelledby="zerar-titulo">
   <form method="dialog" class="dlg-topo"><strong id="zerar-titulo">Começar do zero</strong><button class="btn btn-sec">Cancelar</button></form>
   <div class="dlg-corpo">
@@ -667,6 +734,8 @@
 <script src="app.js"></script>
 <script src="itens.js"></script>
 <script src="comparar.js"></script>
+<script src="locais.js"></script>
+<script src="tributos.js"></script>
 <script src="inicio.js"></script>
 <script src="nfe.js"></script>
 <script src="ponte.js"></script>

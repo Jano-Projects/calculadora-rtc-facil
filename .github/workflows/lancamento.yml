@@ -2,7 +2,7 @@ name: Lançamento
 
 # Ao criar uma tag de versão (git tag v1.7.0 && git push origin v1.7.0):
 #   1. confere se a tag bate com VERSAO_PAINEL (app/CalculadoraRTC.java) e se o CHANGELOG.md tem a seção;
-#   2. monta a versão portátil (.zip), os pacotes Linux (.deb e .rpm) e o instalador do Windows (.exe);
+#   2. monta a versão portátil (.zip), os pacotes Linux (.deb e .rpm) e o instalador do Windows (.msi);
 #   3. homologa cada um num sistema limpo, como uma pessoa faria pelo ícone: instala, confere arquivos,
 #      atalhos e ícones, abre a calculadora (o lançador baixa o Java de verdade e sobe o painel em segundo
 #      plano), abre de novo (deve reaproveitar a aberta), encerra pelo atalho "Encerrar" e desinstala;

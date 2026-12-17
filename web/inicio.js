@@ -71,16 +71,23 @@ function exportarComparacaoCsv() {
   if (!c) { $("#cmp-status").className = "calc-status erro"; $("#cmp-status").textContent = "Compare as datas primeiro."; return; }
   const A = fmtData(c.a), B = fmtData(c.b);
   const linhas = [["Item", "Descricao", "Codigo", "cClassTrib", "Valor",
-    `Base ${A}`, `CBS ${A}`, `IBS ${A}`, `IS ${A}`, `Base ${B}`, `CBS ${B}`, `IBS ${B}`, `IS ${B}`, "Diferenca nos tributos"]];
+    `Base ${A}`, `CBS ${A}`, `IBS ${A}`, `IS ${A}`, `Base ${B}`, `CBS ${B}`, `IBS ${B}`, `IS ${B}`, "Diferenca nos tributos novos",
+    `ICMS ou ISS ${A}`, `PIS/Cofins ${A}`, `IPI ${A}`, `ICMS ou ISS ${B}`, `PIS/Cofins ${B}`, `IPI ${B}`, "Diferenca em todos os tributos"]];
+  // tributos antigos estimados de cada item; no Simples saem do DAS da nota inteira, e só o total tem valor
+  const antigos = (t) => (t ? [csvNum(t.icms + t.difal + t.iss + t.st), csvNum(t.pc), csvNum(t.ipi)] : ["", "", ""]);
+  const soma = (t) => t.icms + t.difal + t.iss + t.st + t.pc + t.ipi;
+  const doItem = (t, n) => t.itens.find((x) => x?.numero === n);
   for (const ia of c.ra.itens) {
     const ib = c.rb.itens.find((x) => x.numero === ia.numero) || {};
     const ta = (ia.cbs || 0) + (ia.ibs || 0) + (ia.is || 0), tb = (ib.cbs || 0) + (ib.ibs || 0) + (ib.is || 0);
     linhas.push([ia.numero, ia.descricao, ia.codigo, ia.cClassTrib, csvNum(ia.valor),
-      csvNum(ia.vBC), csvNum(ia.cbs), csvNum(ia.ibs), csvNum(ia.is), csvNum(ib.vBC), csvNum(ib.cbs), csvNum(ib.ibs), csvNum(ib.is), csvNum(tb - ta)]);
+      csvNum(ia.vBC), csvNum(ia.cbs), csvNum(ia.ibs), csvNum(ia.is), csvNum(ib.vBC), csvNum(ib.cbs), csvNum(ib.ibs), csvNum(ib.is), csvNum(tb - ta),
+      ...antigos(doItem(c.ta, ia.numero)), ...antigos(doItem(c.tb, ia.numero)), (() => { const x = doItem(c.ta, ia.numero), y = doItem(c.tb, ia.numero);
+        return x && y ? csvNum(soma(y) - soma(x) + (c.tb.teste ? 0 : tb) - (c.ta.teste ? 0 : ta)) : ""; })()]);
   }
   const ta = c.ra.tot, tb = c.rb.tot;
   linhas.push(["", "TOTAL", "", "", csvNum(ta.valor), "", csvNum(ta.cbs), csvNum(ta.ibs), csvNum(ta.is), "", csvNum(tb.cbs), csvNum(tb.ibs), csvNum(tb.is),
-    csvNum((tb.cbs + tb.ibs + tb.is) - (ta.cbs + ta.ibs + ta.is))]);
+    csvNum((tb.cbs + tb.ibs + tb.is) - (ta.cbs + ta.ibs + ta.is)), ...antigos(c.ta), ...antigos(c.tb), csvNum(c.tb.total - c.ta.total)]);
   baixarCsv(`comparacao-${c.a}-${c.b}.csv`, linhas);
 }
 
@@ -104,7 +111,7 @@ function exportarAntesDepoisCsv() {
 /** Salva os itens da nota num arquivo JSON, para reabrir depois ou em outro computador. */
 function exportarItens() {
   const dados = { formato: "calculadora-rtc-facil/itens@1", uf: $("#op-uf").value, municipio: $("#op-mun").value, data: dataOp(),
-    emitente: emitente(),
+    emitente: emitente(), ufOrigem: $("#op-uf-orig").value, municipioOrigem: $("#op-mun-orig").value, cliente: $("#op-cliente").value, mercadoria: $("#op-mercadoria").value,
     itens: estado.itens.map(({ id, verOpcoes, ...resto }) => resto) };
   baixarArquivo("itens-nota.json", JSON.stringify(dados, null, 2), "application/json");
 }
@@ -127,6 +134,9 @@ async function importarItens(arquivo) {
       : novoItem(i));
     if (d.uf) { $("#op-uf").value = d.uf; await carregarMunicipios(d.uf, d.municipio); }
     if (d.emitente) aplicarEmitente(d.emitente);
+    await definirOrigem(d.ufOrigem, d.municipioOrigem);
+    if (d.cliente) $("#op-cliente").value = d.cliente;
+    if (d.mercadoria) $("#op-mercadoria").value = d.mercadoria;
     if (d.data) $("#op-data").value = d.data;
     else if (d.dhFatoGerador) $("#op-data").value = d.dhFatoGerador.slice(0, 10);
     await aoMudarData();
@@ -144,8 +154,10 @@ async function carregarExemplo(chave) {
   if (ex.local) {
     $("#op-uf").value = ex.local.uf;
     await carregarMunicipios(ex.local.uf, ex.local.municipio);
+    await definirOrigem("");
   }
   if (ex.emitente) aplicarEmitente(ex.emitente);
+  padroesDaUf(); // antes do ISS do exemplo, que senão voltaria ao padrão do município
   if (ex.antesDepois?.iss !== undefined) $("#ad-iss").value = ex.antesDepois.iss;
   await aoMudarData();
 }
@@ -171,7 +183,8 @@ async function iniciarApp() {
   $("#ad-data").value = salvo?.adData || "2027-03-01";
   if (salvo?.adVendedor) $("#ad-vendedor").value = salvo.adVendedor;
   if (salvo?.adFabrica) $("#ad-fabrica").value = salvo.adFabrica;
-  if (salvo?.adIcmsBase) $("#ad-icms-base").value = salvo.adIcmsBase;
+  // até a 1.18 o padrão era sempre "fora"; só a escolha gravada com a UF (2.0 em diante) é restaurada
+  if (salvo?.adIcmsBase && salvo.adIcmsBaseUf) { $("#ad-icms-base").value = salvo.adIcmsBase; $("#ad-icms-base").dataset.uf = salvo.adIcmsBaseUf; }
   // quem emite: versões até a 1.7 guardavam o regime só na aba Antes e depois (adRegime, snOpcao)
   const emSalvo = salvo?.emitente || (salvo?.adRegime ? {
     regime: salvo.adRegime === "simples" ? "simples" : salvo.adRegime === "3.65" ? "presumido" : "real", opcao: salvo.snOpcao || "dentro",
@@ -183,11 +196,16 @@ async function iniciarApp() {
     const uf = salvo?.uf || "SP";
     $("#op-uf").value = uf;
     await carregarMunicipios(uf, salvo?.mun || (uf === "SP" ? 3550308 : null));
+    if (salvo?.cliente) $("#op-cliente").value = salvo.cliente;
+    if (salvo?.mercadoria) $("#op-mercadoria").value = salvo.mercadoria;
+    if (salvo?.issLocal) $("#ad-iss-local").value = salvo.issLocal;
+    await definirOrigem(salvo?.ufOrig, salvo?.munOrig);
   } catch (e) {
     $("#calc-status").className = "calc-status erro";
     $("#calc-status").textContent = "Não consegui carregar as UFs: " + e.message;
   }
-  if (salvo?.nfe) estado.nfe = salvo.nfe;
+  if (salvo?.nfeRegra) estado.nfeRegra = salvo.nfeRegra;
+  if (salvo?.nfe?.v === 3) estado.nfe = salvo.nfe; // notas guardadas por versões antigas não têm os campos novos: abra o XML de novo
   if (salvo?.itens?.length) {
     estado.itens = salvo.itens.map((i) => novoItem(i));
   }
@@ -224,8 +242,20 @@ function ligarEventos() {
   });
   $("#zerar-confirmar").addEventListener("click", zerarTudo);
   $("#op-data").addEventListener("change", aoMudarData);
-  $("#op-uf").addEventListener("change", async () => { await carregarMunicipios($("#op-uf").value); await preencherAliquotasReferencia(true); salvar(); });
-  $("#op-mun").addEventListener("change", async () => { await preencherAliquotasReferencia(true); salvar(); });
+  $("#op-uf").addEventListener("change", async () => { await carregarMunicipios($("#op-uf").value); await aoMudarOperacao(); });
+  $("#op-mun").addEventListener("change", () => aoMudarOperacao());
+  $("#op-uf-orig").addEventListener("change", async () => { await definirOrigem($("#op-uf-orig").value); await aoMudarOperacao(false); });
+  for (const id of ["#op-mun-orig", "#op-cliente", "#op-mercadoria"]) $(id).addEventListener("change", () => aoMudarOperacao(false));
+  $("#op-prop-ano").addEventListener("change", renderizarOperacao);
+  for (const [id, tipo] of [["#op-prop-uf", "ibsUf"], ["#op-prop-mun", "ibsMun"], ["#op-prop-iss", "iss"]]) $(id).addEventListener("change", async (ev) => {
+    const op = operacaoDaTela(), ano = $("#op-prop-ano").value;
+    salvarLocal(tipo, tipo === "iss" ? municipioDoIss(op) : `${tipo === "ibsUf" ? op.ufD : op.munD}|${ano}`, ev.target.value);
+    if (tipo === "iss") delete $("#ad-iss").dataset.mun;
+    await aoMudarOperacao();
+  });
+  $("#ad-iss").addEventListener("change", (ev) => salvarLocal("iss", municipioDoIss(), ev.target.value));
+  $("#ad-iss-local").addEventListener("change", () => { padroesDaUf(); renderizarAntesDepois(); salvar(); });
+  $("#btn-linha-tempo").addEventListener("click", calcularLinhaDoTempo);
   $("#btn-add").addEventListener("click", () => {
     estado.itens.push(novoItem());
     renderizarItens();

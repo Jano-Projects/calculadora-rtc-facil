@@ -39,8 +39,8 @@ def nota_do_cenario(op, gerado, n):
 <CFOP>5102</CFOP><uCom>{it.get('unidade', 'UN')}</uCom><qCom>{it.get('quantidade', 1)}</qCom><vProd>{base:.2f}</vProd></prod><imposto>{ib}</imposto></det>""")
     return f"""<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe4326{n:040d}" versao="4.00">
 <ide><cUF>43</cUF><mod>55</mod><serie>1</serie><nNF>{n}</nNF><dhEmi>{dh}</dhEmi>{cg.group(0) if cg else ""}</ide>
-<emit><CNPJ>11222333000181</CNPJ><xNome>Emitente de teste</xNome><enderEmit><cMun>{op['municipio']}</cMun><UF>{op['uf']}</UF></enderEmit><CRT>3</CRT></emit>
-<dest><CNPJ>44555666000199</CNPJ><xNome>Destinatario de teste</xNome><enderDest><cMun>{op['municipio']}</cMun><UF>{op['uf']}</UF></enderDest></dest>
+<emit><CNPJ>11111111000100</CNPJ><xNome>Emitente de teste</xNome><enderEmit><cMun>{op['municipio']}</cMun><UF>{op['uf']}</UF></enderEmit><CRT>3</CRT></emit>
+<dest><CNPJ>22222222000100</CNPJ><xNome>Destinatario de teste</xNome><enderDest><cMun>{op['municipio']}</cMun><UF>{op['uf']}</UF></enderDest></dest>
 {"".join(dets)}<total><ICMSTot><vProd>{total:.2f}</vProd><vNF>{total:.2f}</vNF></ICMSTot></total></infNFe></NFe>"""
 
 
@@ -120,8 +120,11 @@ with sync_playwright() as p:
     with pg.expect_download() as dl:
         pg.click("#btn-cmp-csv")
     csv = open(dl.value.path(), encoding="utf-8-sig", newline="").read().strip().split("\r\n")
-    conferir(c and len(csv) == len(c["ra"]["itens"]) + 2 and csv[0].count(";") == 13, f"CSV da comparação: {len(csv)} linhas, {csv[0]}")
+    conferir(c and len(csv) == len(c["ra"]["itens"]) + 2 and csv[0].count(";") == 20, f"CSV da comparação: {len(csv)} linhas, {csv[0]}")
 
+    q = c and {x: [c[t][x] for t in ("ta", "tb")] for x in ("pc", "icms", "cbs", "total", "antigos", "novos")}
+    conferir(q and q["pc"][0] > 0 and q["pc"][1] == 0 and q["icms"][1] > 0 and q["novos"][0] == 0 and q["novos"][1] > 0, f"tributos antigos e novos nas duas datas: {q}")
+    conferir(all(x in pg.inner_text("#cmp-resultado") for x in ("Tributos antigos", "PIS/Cofins", "ICMS", "Todos os tributos")), "quadro de tributos antigos e novos na comparação")
     print("Antes e depois (comércio)")
     pg.click("[data-aba=antesdepois]"); pg.wait_for_timeout(2500)
     pg.click("#btn-antesdepois"); pg.wait_for_function("!document.querySelector('#btn-antesdepois').disabled", timeout=60_000)
@@ -181,6 +184,91 @@ with sync_playwright() as p:
     conferir(sit == ["confere", "confere", "diverge", "confere"], f"Ver itens abre a nota já conferida: {sit}")
     pg.click("#btn-lote-fechar")
     conferir(pg.is_hidden("#nfe-lote"), "fechar o lote")
+
+    print("Nota de homologação emitida em 2026 com as regras de 2027 (colada da tela do navegador)")
+    sim = open(os.path.join(RAIZ, "dev", "nota-simulada-2027.txt"), encoding="utf-8").read()
+    pg.click("[data-aba=nfe]")
+    conferir_nota = lambda: (pg.click("#btn-conferir"), pg.wait_for_function("estado.nfeConferencia && !document.querySelector('#btn-conferir').disabled", timeout=60_000))
+    def abrir(xml):
+        pg.evaluate("estado.nfeRegra = null")
+        pg.click("#btn-nfe-colar"); pg.fill("#colar-xml", xml); pg.click("#btn-colar-abrir")
+        pg.wait_for_function("!document.querySelector('#dlg-colar').open", timeout=30_000); pg.wait_for_timeout(1500)
+    abrir(sim)
+    conferir(pg.input_value("#op-data") == "2027-01-04", f"regras do primeiro dia útil de 2027: {pg.input_value('#op-data')}")
+    conferir_nota()
+    c = pg.evaluate("({ cen: estado.nfeConferencia.cenarios.map(x => [x.data, x.erro || situacaoDaNota(x.linhas)]), pontos: estado.nfeConferencia.pontos.map(p => [p.nivel, p.titulo, p.esperado]), k: estado.nfeConferencia.comparacao })")
+    conferir(c["cen"] == [["2027-01-04", "confere"], ["2026-12-10", "diverge"]], f"confere em 2027 e diverge na emissão: {c['cen']}")
+    conferir([p[1] for p in c["pontos"] if p[0] == "corrigir"] == ["Total do item (vItem)", "Total da nota com tributos novos (vNFTot)"], f"pontos a corrigir: {c['pontos']}")
+    conferir(all(p[2] == 3368.90 for p in c["pontos"] if p[0] == "corrigir"), "total esperado com CBS e IBS: 3.368,90")
+    k = c["k"]
+    # L = 2.500; 2026: 2.500 / (0,82 × 0,9075) = 3.359,54; 2027: ICMS = 18% × (2.500 + 262,50) / 0,82 = 606,40
+    conferir(not k.get("erro") and [k["a"][x] for x in ("pc", "icms", "total", "preco")] == [254.82, 604.72, 859.54, 3359.54], f"tributos de 2026 sobre R$ 2.500 líquidos: {k.get('erro') or k['a']}")
+    conferir(not k.get("erro") and [k["b"][x] for x in ("pc", "icms", "cbs", "ibs", "total", "preco")] == [0, 606.4, 260, 2.5, 868.9, 3368.9], f"tributos de 2027: {k.get('erro') or k['b']}")
+    pg.fill("#nfe-cmp-pc", "3.65"); pg.dispatch_event("#nfe-cmp-pc", "change"); pg.wait_for_timeout(1500)
+    conferir(pg.evaluate("estado.nfeConferencia.comparacao.a.pc") == 94.71, "PIS/Cofins de 2026 ajustado no quadro refaz a comparação")
+    pg.check("input[name=nfe-modo][value=emissao]"); pg.wait_for_function("estado.nfeConferencia && estado.nfeConferencia.data === '2026-12-10' && !document.querySelector('#btn-conferir').disabled", timeout=60_000)
+    conferir(pg.evaluate("situacaoDaNota(estado.nfeConferencia.linhas)") == "diverge", "pela data de emissão, diverge")
+    conferir(pg.evaluate("estado.nfeConferencia.pontos.some(p => p.titulo.startsWith('PIS e Cofins zerados') && p.nivel === 'corrigir')"), "em 2026, PIS/Cofins zerado é apontado")
+    # produção: a data nunca muda sozinha
+    abrir(sim.replace("<tpAmb>2<", "<tpAmb>1<"))
+    conferir(pg.input_value("#op-data") == "2026-12-10" and "Atenção" in pg.inner_text("#nfe-regra-texto"), "nota de produção fica na data de emissão, com aviso")
+    abrir(sim); pg.click("[data-aba=calcular]"); pg.click("#btn-calcular")
+    pg.wait_for_function("!document.querySelector('#btn-calcular').disabled", timeout=60_000)
+    r = pg.evaluate("estado.ultimoCalculo?.resultado")
+    conferir(r and r["tot"]["cbs"] == 260 and r["tot"]["valor"] == 2500, f"Calcular nota usa o valor sem ICMS da NF-e: {r and r['tot']}")
+    conferir("recolhidos" in pg.evaluate("(() => { try { limparXmlDaTela('+ <ide>'); return ''; } catch (e) { return e.message; } })()"), "grupo recolhido no texto copiado é recusado")
+    pg.click("[data-aba=nfe]")
+    duas = "<enviNFe xmlns='http://www.portalfiscal.inf.br/nfe'>" + "".join(re.search(r"<NFe.*</NFe>", x.decode(), re.S).group(0) for x in (exemplo, outra)) + "</enviNFe>"
+    pg.set_input_files("#inp-nfe-lote", [{"name": "envio.xml", "mimeType": "text/xml", "buffer": duas.encode()}, {"name": "sim.xml", "mimeType": "text/xml", "buffer": sim.encode()}])
+    pg.wait_for_function("estado.lote && estado.lote.notas.length === 3 && estado.lote.notas.every(x => x.erro || x.res)", timeout=90_000)
+    lote = pg.evaluate("estado.lote.notas.map(x => [x.situacao || x.erro, x.regras?.data, x.regras?.simulada])")
+    conferir(lote == [["diverge", "2027-03-01", False], ["diverge", "2027-03-01", False], ["confere", "2027-01-04", True]], f"envio com duas notas separado, e simulação reconhecida no lote: {lote}")
+    pg.click("#btn-lote-fechar")
+
+    print("Estado para estado e município para município")
+    icms = lambda o, d, cli="revenda", imp=False, data="2026-12-17": pg.evaluate("([o, d, c, i, dt]) => { const x = icmsDaOperacao(dt, { ufO: o, ufD: d, cliente: c, importado: i }); return [x.nominal, Math.round(x.difal * 1e4) / 1e4, Math.round(x.total * 1e4) / 1e4]; }", [o, d, cli, imp, data])
+    for args, esp in [(("SP", "BA"), [7, 0, 0.07]), (("SP", "ES"), [7, 0, 0.07]), (("SP", "RJ"), [12, 0, 0.12]), (("ES", "SP"), [12, 0, 0.12]), (("BA", "SP"), [12, 0, 0.12]), (("SP", "BA", "revenda", True), [4, 0, 0.04]),
+                      (("SP", "RJ", "final"), [12, 0.1, 0.22]),       # base única: 20% + 2% de fundo − 12%
+                      (("SP", "MG", "final"), [12, 0.0732, 0.1932]),  # base dupla: (18% − 12%) ÷ 82%
+                      (("MS", "MS", "revenda", False, "2027-03-10"), [17, 0, 0.17]), (("MS", "MS", "revenda", False, "2027-03-11"), [19, 0, 0.19]),
+                      (("SP", "BA", "revenda", False, "2030-01-10"), [7, 0, 0.056]), (("SP", "BA", "final", False, "2033-01-10"), [7, 0, 0])]:
+        r = icms(*args); conferir(r == esp, f"ICMS {args}: {r} (esperado {esp})")
+    # NF-e interestadual a consumidor final: SP → Salvador/BA, com DIFAL em base única (R$ 1.000 × 13,5%)
+    det_dif = "<ICMSUFDest><vBCUFDest>1000.00</vBCUFDest><pICMSUFDest>20.5000</pICMSUFDest><pICMSInter>7.00</pICMSInter><pICMSInterPart>100.0000</pICMSInterPart><vICMSUFDest>%s</vICMSUFDest><vICMSUFRemet>0.00</vICMSUFRemet></ICMSUFDest>"
+    def interestadual(dif="135.00", p="7.00", extra="", com=True, cbs="6.38", base="708.75"):
+        imp = f"""<ICMS><ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC><vBC>1000.00</vBC><pICMS>{p}</pICMS><vICMS>{float(p) * 10:.2f}</vICMS></ICMS00></ICMS>
+<PIS><PISAliq><CST>01</CST><vBC>795.00</vBC><pPIS>1.65</pPIS><vPIS>13.12</vPIS></PISAliq></PIS><COFINS><COFINSAliq><CST>01</CST><vBC>795.00</vBC><pCOFINS>7.60</pCOFINS><vCOFINS>60.42</vCOFINS></COFINSAliq></COFINS>{det_dif % dif if com else ""}"""
+        return f"""<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe35261200000000000000550010000050001000050000" versao="4.00"><ide><cUF>35</cUF><mod>55</mod><serie>1</serie><nNF>5000</nNF><dhEmi>2026-12-17T10:00:00-03:00</dhEmi><tpNF>1</tpNF><idDest>2</idDest><tpAmb>1</tpAmb><finNFe>1</finNFe><indFinal>1</indFinal><indPres>2</indPres>{extra}</ide>
+<emit><CNPJ>11111111000100</CNPJ><xNome>Emitente</xNome><enderEmit><cMun>3550308</cMun><UF>SP</UF></enderEmit><CRT>3</CRT></emit><dest><CPF>00000000000</CPF><xNome>Cliente</xNome><enderDest><cMun>2927408</cMun><UF>BA</UF></enderDest><indIEDest>9</indIEDest></dest>@ENTREGA@
+<det nItem="1"><prod><cProd>1</cProd><xProd>Produto</xProd><NCM>39249000</NCM><CFOP>6107</CFOP><uCom>UN</uCom><qCom>1</qCom><vProd>1000.00</vProd><indTot>1</indTot></prod><imposto>{imp}</imposto></det>
+<total><ICMSTot><vICMS>{float(p) * 10:.2f}</vICMS><vProd>1000.00</vProd><vNF>1000.00</vNF></ICMSTot></total><transp><modFrete>@FRETE@</modFrete></transp></infNFe></NFe>"""
+    fechar = lambda x, ent="", fr="0": x.replace("@ENTREGA@", ent).replace("@FRETE@", fr)
+    ler = lambda x: pg.evaluate("(x) => { const n = lerNfe(x); return [n.cab.local.uf, n.cab.local.mun, n.cab.local.de]; }", x)
+    conferir(ler(fechar(interestadual())) == ["BA", "2927408", "destinatário"], "IBS vai para o destinatário")
+    conferir(ler(fechar(interestadual(), "<entrega><cMun>2611606</cMun><UF>PE</UF></entrega>"))[:2] == ["PE", "2611606"], "com endereço de entrega, IBS vai para ele")
+    conferir(ler(fechar(interestadual(), fr="9").replace("<indPres>2<", "<indPres>1<"))[:2] == ["SP", "3550308"], "retirada no balcão: IBS fica no estabelecimento")
+    conferir(ler(fechar(interestadual(extra="<cMunFGIBS>3106200</cMunFGIBS>")))[:2] == ["MG", "3106200"], "município do IBS declarado na nota vale primeiro")
+    pontos = lambda x: pg.evaluate("(x) => { const n = lerNfe(x); return verificarNota(n, n.cab.dhEmi.slice(0, 10)).map((p) => p.titulo); }", x)
+    conferir(not [p for p in pontos(fechar(interestadual())) if "DIFAL" in p or "interestadual" in p], f"DIFAL certo não é apontado: {pontos(fechar(interestadual()))}")
+    conferir("DIFAL não destacado" in pontos(fechar(interestadual(com=False))), "falta do DIFAL apontada")
+    conferir("Valor do DIFAL" in pontos(fechar(interestadual(dif="99.00"))), "DIFAL errado apontado")
+    conferir("Alíquota interestadual do ICMS" in pontos(fechar(interestadual(p="12.00"))), "12% de SP para BA apontado")
+    abrir(fechar(interestadual()))
+    conferir([pg.input_value(x) for x in ("#op-uf-orig", "#op-mun-orig", "#op-uf", "#op-cliente")] == ["SP", "3550308", "BA", "final"], "a nota leva origem, destino e quem compra para a tela")
+    conferir_nota()
+    k = pg.evaluate("estado.nfeConferencia.comparacao")
+    # valor líquido: 1.000 − 70 (ICMS) − 135 (DIFAL) − 73,54 (PIS/Cofins)
+    conferir(not k.get("erro") and k["a"]["L"] == 721.46 and k["a"]["difal"] > 0 and k["b"]["difal"] > 0, f"comparação com DIFAL: {k.get('erro') or [k['a']['L'], k['a']['difal'], k['b']['difal']]}")
+    print("Linha do tempo e alíquota própria do local")
+    pg.click("[data-aba=calcular]"); pg.evaluate("document.querySelector('.op-proprias').open = true")
+    pg.select_option("#op-prop-ano", "2033"); pg.fill("#op-prop-mun", "3"); pg.dispatch_event("#op-prop-mun", "change"); pg.wait_for_timeout(800)
+    pg.click("[data-aba=comparar]"); pg.click("#btn-linha-tempo"); pg.wait_for_function("!document.querySelector('#btn-linha-tempo').disabled", timeout=90_000)
+    lt = pg.evaluate("(estado.linhaDoTempo || []).map(t => ({ ano: t.ano, pc: t.pc, icms: t.icms, difal: t.difal, cbs: t.cbs, ibs: t.ibs, mun: t.ref && t.ref.ibsMunicipal }))")
+    conferir([t["ano"] for t in lt] == list(range(2026, 2034)), f"oito anos calculados: {status(pg, '#cmp-status')}")
+    conferir(lt and lt[0]["pc"] > 0 and lt[1]["pc"] == 0 and lt[3]["icms"] < lt[2]["icms"] and lt[7]["icms"] == lt[7]["difal"] == 0 and lt[7]["ibs"] > lt[6]["ibs"], f"transição ano a ano: {lt}")
+    conferir(lt and lt[7]["mun"] == 3, "alíquota municipal informada vale em 2033")
+    pg.evaluate("localStorage.removeItem('calc-rtc-locais')")
+    pg.evaluate("definirOrigem('')"); pg.wait_for_timeout(300)
 
     if os.path.isdir(RECEITA):
         print("Grupos específicos do IBS e da CBS (XMLs públicos: calculadora oficial e sped-nfe)")

@@ -164,7 +164,7 @@ const Ponte = (() => {
     const st = $("#calc-status");
     if (!estado.ultimoCalculo || !estado.ultimoCalculo.resultado) {
       let msg = (st && st.textContent) || "O cálculo não terminou.";
-      // De 2029 em diante a calculadora não estima o IBS: diz onde informar, em vez de só repetir a validação.
+      // Sem alíquota preenchida: diz onde informar, em vez de só repetir a validação.
       if (/alíquotas de CBS e IBS/.test(msg)) {
         msg += ` Para ${anoDe(dataOp())}, a base oficial não traz a alíquota de referência e não há estimativa para`
           + " o que falta: preencha o quadro de alíquotas na aba Calcular nota e peça *calcula a nota*.";

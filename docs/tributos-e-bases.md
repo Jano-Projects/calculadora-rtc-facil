@@ -22,24 +22,36 @@ Cada tributo incide sobre uma base diferente, e alguns incidem sobre outros trib
 | **ISS** (serviços) | Preço do serviço ("por dentro"), de 2% a 5% | Sobre si mesmo | ✔ |
 | **CBS e IBS de teste** | Valor da venda **sem** ICMS, ISS, PIS e Cofins | Não | ✔ pela calculadora oficial; destacados na nota, mas compensados com PIS/Cofins e fora do preço |
 
+### ICMS entre estados e DIFAL
+
+| Situação | Conta | Quem paga |
+|---|---|---|
+| Venda para outro estado | `ICMS = alíquota interestadual × preço`: 7% do Sul e Sudeste (menos ES) para Norte, Nordeste, Centro-Oeste e ES; 12% nos outros trajetos; 4% para importados | Vendedor, ao estado de origem |
+| Consumidor final não contribuinte, base única | `DIFAL = preço × (interna − interestadual)` | Vendedor, ao estado de destino |
+| Consumidor final não contribuinte, base dupla | `DIFAL = preço × (interna − interestadual) / (1 − interna)` | Vendedor, ao estado de destino |
+| Compra para uso, consumo ou ativo | A mesma da base dupla, na maioria dos estados | **Comprador**, fora da nota |
+| Compra para revenda ou indústria | Sem DIFAL | — |
+
+`interna` é a alíquota geral do estado de destino, mais o fundo de pobreza cobrado sobre quase tudo (RJ e AL). O Simples não recolhe o DIFAL do vendedor (STF, ADI 5464). De 2029 a 2032, todas as alíquotas caem 10% ao ano.
+
 ## Depois (2027 em diante)
 
 | Tributo | Base | Incide sobre outros tributos? | Na ferramenta |
 |---|---|---|---|
 | **CBS e IBS** | Valor da venda **sem** eles mesmos, sem IPI e, durante a transição, sem ICMS, ISS, PIS e Cofins. **Inclui** o Imposto Seletivo e o imposto de importação. | Sim, sobre o IS | ✔ pela calculadora oficial |
 | **Imposto Seletivo** | Venda da indústria ou do importador, **uma única vez** (primeiro fornecimento), a partir de 2/2/2027 | Entra na base do ICMS, do ISS, da CBS e do IBS | ✔ no comércio, sobre o preço de fábrica, como custo embutido; na indústria, sobre o valor da venda |
-| **ICMS e ISS** (até 2032) | Como hoje, agora **com** o Imposto Seletivo e **sem** PIS/Cofins, que deixam de existir | Sobre si mesmo e sobre o IS. A CBS e o IBS ficam de fora no padrão, ou dentro como cenário opcional (veja abaixo). | ✔ com a redução de 10% ao ano de 2029 a 2032 |
+| **ICMS e ISS** (até 2032) | Como hoje, agora **com** o Imposto Seletivo e **sem** PIS/Cofins, que deixam de existir | Sobre si mesmo e sobre o IS. A CBS e o IBS entram ou não conforme o estado (veja abaixo). | ✔ com a redução de 10% ao ano de 2029 a 2032 |
 | PIS/Cofins, IPI | Extintos (o IPI zerado, exceto produtos com industrialização incentivada na Zona Franca de Manaus) | — | ✔ zerados; a exceção da Zona Franca não é modelada |
 
 A base da CBS e do IBS é exatamente a que a calculadora oficial usa no cálculo da base unificada. Ela soma valor do produto, frete, seguro, outras despesas, imposto de importação e Imposto Seletivo. Ela subtrai desconto, ICMS, FCP, DIFAL, ICMS monofásico, ISS e, só em 2026, PIS e Cofins.
 
 ## Ponto em aberto: CBS e IBS na base do ICMS
 
-A lei exclui a CBS e o IBS das bases deles mesmos, do Imposto Seletivo e do PIS/Cofins. Mas **não diz expressamente** se eles entram na base do ICMS e do ISS de 2027 a 2032. Para 2026, a Secretaria da Fazenda de São Paulo já respondeu que não entram, porque o PIS e a Cofins entram na base do ICMS pelas alíquotas cheias. Para os anos seguintes, há defesa nos dois sentidos.
+A lei exclui a CBS e o IBS das bases deles mesmos, do Imposto Seletivo e do PIS/Cofins. Mas **não diz expressamente** se eles entram na base do ICMS e do ISS de 2027 a 2032. Para 2026, a Secretaria da Fazenda de São Paulo já respondeu que não entram, porque o PIS e a Cofins entram na base do ICMS pelas alíquotas cheias. Para 2027 em diante, os fiscos de SP, MG, PR, PE, AL, DF, RS, ES e SC já disseram que entram. O tema está na Justiça: em SP houve liminares contra, depois suspensas pelo TJSP. A lista e as fontes ficam em `web/parametros.js`.
 
 A aba *Antes e depois* tem as duas opções:
-- **Fora da base (padrão):** como em 2026.
-- **Dentro da base:** `ICMS = alíquota × (valor + IS + CBS + IBS) / (1 − alíquota)`. Mostra quanto o ICMS sobe se os estados incluírem.
+- **Fora da base:** como em 2026. É o padrão nos estados sem posição conhecida.
+- **Dentro da base:** padrão nos nove estados acima, pelo estado de origem. `ICMS = alíquota × (valor + IS + CBS + IBS) / (1 − alíquota)`. Não se aplica ao ISS, que é municipal. Vale também em *Comparar datas* e *Conferir NF-e*. Em nota de 2027 em diante, vale o que a própria nota fez.
 
 ## Quem vende: indústria × comércio
 
@@ -58,7 +70,7 @@ O **preço de fábrica** (padrão: 60% do preço de venda) é a base usada no co
 |---|---|---|
 | **Destacado nesta venda** | Aparece na nota fiscal de quem vende | ICMS, PIS/Cofins normal, CBS, IBS |
 | **Embutido no custo** | Pago em etapa anterior, sem crédito para quem vende; vira custo e entra no preço | IPI e IS (no comércio), PIS/Cofins monofásico, ICMS-ST |
-| **Não incluído** | Faz parte do preço, mas a ferramenta não calcula | IRPJ, CSLL e INSS patronal das empresas da cadeia; resíduos de etapas sem crédito (fornecedores do Simples, regime cumulativo); DIFAL; tributos de importação; taxas |
+| **Não incluído** | Faz parte do preço, mas a ferramenta não calcula | IRPJ, CSLL e INSS patronal das empresas da cadeia; resíduos de etapas sem crédito (fornecedores do Simples, regime cumulativo); DIFAL pago pelo comprador; tributos de importação; taxas |
 
 Por isso o total da ferramenta fica abaixo dos "tributos aproximados" impressos nos cupons fiscais (Lei 12.741/2012), que incluem também renda e folha.
 
@@ -72,4 +84,5 @@ ICMS, PIS/Cofins do lucro real, CBS e IBS são **não cumulativos**: cada empres
 - Calculadora oficial da Receita: regra da base de cálculo unificada (`ElementoBaseCalculo`).
 - STF, RE 574.706 (Tema 69): ICMS fora da base do PIS/Cofins.
 - Secretaria da Fazenda de São Paulo, Resposta à Consulta 32303/2025 (CBS e IBS fora da base do ICMS em 2026).
+- Resoluções do Senado 22/1989 e 13/2012 (alíquotas interestaduais); LC 87/1996 e LC 190/2022 (DIFAL).
 - Leis 10.147/2000 e 13.097/2015 (PIS/Cofins monofásico).

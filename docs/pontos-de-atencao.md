@@ -6,17 +6,17 @@ Leia antes de usar os resultados para qualquer decisão. Cada item diz **o que p
 
 ---
 
-## 1. O resultado mostra só os tributos novos
+## 1. O cupom mostra só os tributos novos
 
 **O que pode enganar.** O total do cupom soma apenas **CBS, IBS e Imposto Seletivo**. PIS, Cofins, ICMS, ISS e IPI não aparecem, porque a calculadora oficial não os calcula. Em 2026, por exemplo, uma nota inteira mostra centavos de tributo, mas o produto continua carregando todos os tributos antigos.
 
-**O que fazer.** Não leia o cupom como "o imposto do produto" nem como variação de preço. Para saber a carga total de um período, some os tributos antigos que ainda existem naquele ano. O [cronograma da transição](entenda-a-reforma.md#cronograma-da-transição) mostra quais são.
+**O que fazer.** Não leia o cupom como "o imposto do produto" nem como variação de preço. Para saber a carga total de um período, use *Comparar datas*, *Antes e depois* ou *Conferir NF-e*, que estimam também os tributos antigos. O [cronograma da transição](entenda-a-reforma.md#cronograma-da-transição) mostra quais são.
 
-## 2. Comparar 2026 com 2027 não mostra aumento de preço
+## 2. Comparar 2026 com 2027: olhe o total, não só os tributos novos
 
-**O que pode enganar.** Na aba *Comparar datas*, a nota de 2027 costuma aparecer com dez vezes mais tributo que a de 2026. Isso acontece porque, em 2027, a **CBS substitui o PIS e a Cofins**, que saem do preço ao mesmo tempo. A comparação mostra a CBS entrando, mas não mostra o PIS e a Cofins saindo.
+**O que pode enganar.** Na tabela *Tributos novos, item a item* da aba *Comparar datas*, a nota de 2027 costuma aparecer com dez vezes mais tributo que a de 2026. Isso acontece porque, em 2027, a **CBS substitui o PIS e a Cofins**, que saem do preço ao mesmo tempo.
 
-**O que fazer.** Use a comparação para ver **como cada item passa a ser tributado** (quanto de CBS, se tem redução, se paga Imposto Seletivo), e não como "quanto ficou mais caro". O que é aumento líquido de verdade em 2027 é o **Imposto Seletivo**, porque ele não substitui nenhum tributo antigo de forma direta, e ainda entra na base da CBS e do IBS.
+**O que fazer.** Olhe a linha **Todos os tributos** do quadro *Tributos antigos e novos, lado a lado*, que soma os dois grupos sobre o mesmo valor líquido. Os antigos são estimativa. O que é aumento líquido de verdade em 2027 é o **Imposto Seletivo**, porque ele não substitui nenhum tributo antigo de forma direta, e ainda entra na base da CBS e do IBS.
 
 ## 3. Em 2026 os valores são de teste
 
@@ -34,7 +34,7 @@ Leia antes de usar os resultados para qualquer decisão. Cada item diz **o que p
 | CBS (2028) | 10,4% | **Estimativa**: a referência de 2027 menos 0,1 ponto, até o Senado fixar a de 2028. |
 | CBS (2029 em diante) | 10,5% | **Estimativa**: a referência do último ano fixado, só como ponto de partida; ela é fixada a cada ano. |
 | IBS estadual e municipal (2027 e 2028) | 0,05% + 0,05% | Fixado pela Emenda Constitucional 132. |
-| IBS (2029 em diante) | em branco | Não há valor publicado; você informa. |
+| IBS (2029 em diante) | 18,7% de alíquota cheia, em degraus de 10% ao ano até 2033 | **Estimativa** (Resolução CGIBS 14/2026), até o Senado fixar. A divisão entre estado e município é hipótese desta ferramenta. A alíquota própria que você informar para o local vale sobre ela. |
 
 **O que fazer.** Antes de usar um resultado de 2027 em diante, confira as alíquotas no quadro da tela, onde aparece a origem de cada uma. Se uma lei fixar para 2027 uma CBS diferente da resolução, vale a da lei. Quando a calculadora oficial trouxer a alíquota numa versão nova, a ferramenta se atualiza sozinha e passa a usá-la; se ela for diferente da que a tela usaria, o quadro avisa. Para cada ano novo que o Senado fixar, a tabela `cbsReferencia` em `web/parametros.js` ganha uma linha; o teste diário do GitHub avisa se, depois de 15/12, ela ainda não estiver lá.
 
@@ -141,10 +141,12 @@ A regra de base de cada tributo está em [tributos e bases](tributos-e-bases.md)
 ## 18. Conferir NF-e: o que a conferência não pega
 
 **O que pode enganar.**
-- A conferência usa as alíquotas de **referência** da data da nota. Enquanto a referência de 2027 for uma estimativa (veja o [item 4](#4-de-2027-em-diante-o-cálculo-é-simulado-e-as-alíquotas-são-estimativas)), uma nota correta com outra alíquota aparece como *Diverge*.
+- A conferência usa as alíquotas de **referência** da data da nota. Enquanto a referência de 2027 for uma estimativa (veja o [item 4](#4-de-2027-em-diante-o-cálculo-é-simulado-e-as-alíquotas-vêm-da-tela)), uma nota correta com outra alíquota aparece como *Diverge*.
 - Emitente do Simples Nacional, de 2027 em diante, dentro do DAS: a CBS e o IBS do Simples vão no Evento de Tributação do Simples Nacional, não no XML da nota. A conferência mostra o que a calculadora oficial do Simples calcula, com a receita e a atividade do painel *Quem emite a nota*, mas não tem o evento para comparar.
-- Os grupos de diferimento, crédito presumido, devolução de tributo, Zona Franca de Manaus e compra governamental não são conferidos. Só o valor final de CBS, IBS e Imposto Seletivo de cada item é comparado.
-- O local da operação é o do **destinatário**. Em operações em que a lei manda usar outro local (alguns serviços, operações com bens imóveis, exportação), confira a aba *Calcular nota* com o local correto.
+- **Data das regras:** numa nota de homologação montada com alíquotas de um ano seguinte, a conferência usa as regras desse ano, e não as da emissão. O resultado diz a data usada e mostra os dois. A SEFAZ valida pela data de emissão.
+- **Outros pontos da nota** (totais, valor líquido, ICMS, PIS/Cofins, IPI) são conferidos por esta tela, não pela calculadora oficial. ICMS com redução, diferimento ou desoneração não tem a conta conferida. Importação e serviços ficam fora da conferência dos totais.
+- **Tributos antigos e novos, lado a lado:** o lado de 2026 é uma estimativa sobre o mesmo valor líquido. Se a nota não traz PIS/Cofins ou IPI, vale o padrão do regime e do produto: ajuste as alíquotas no próprio quadro. O ICMS-ST é mantido igual nos dois lados.
+- O local da operação é, nesta ordem: o município do IBS declarado na nota (`cMunFGIBS`), o endereço de entrega, o estabelecimento (retirada no balcão) e o **destinatário**. Em operações em que a lei manda usar outro local (alguns serviços, operações com bens imóveis, exportação), confira a aba *Calcular nota* com o local correto.
 - No *Antes e depois*, os tributos de hoje vêm da própria nota. Uma nota de 2027 em diante não traz PIS/Cofins, e por isso o "antes" volta para os padrões da tela.
 
 **O que fazer.** Trate *Diverge* como um sinal para investigar, não como um erro certo. Veja o valor oficial, abra **Ver JSON** e compare com as regras da nota técnica (NT 2025.002) e da LC 214/2025.
@@ -159,3 +161,15 @@ A regra de base de cada tributo está em [tributos e bases](tributos-e-bases.md)
 - **NFS-e:** a alíquota vai com 2 casas decimais, e o destaque difere alguns centavos da parte da CBS no DAS.
 - **ICMS-ST, monofásico e outras receitas segregadas no PGDAS** (que tiram a parte do ICMS ou do PIS/Cofins da guia) não são descontados no DAS desta nota.
 - **Sublimite (R$ 3,6 milhões) e limite (R$ 4,8 milhões):** acima do primeiro, ICMS, ISS e IBS saem do DAS; acima do segundo, a tela calcula como regime regular. O MEI não está coberto.
+
+## 20. Estado para estado e município para município: o que a tela não sabe
+
+**O que pode enganar.**
+- **ICMS por produto.** A tela usa a alíquota **geral** de cada estado. Cesta básica, medicamentos, combustíveis, benefícios fiscais, redução de base, antecipação e substituição tributária variam por produto e por estado, e não há tabela nacional aberta com isso. Ajuste o item na aba *Antes e depois*, ou abra a NF-e: aí valem as alíquotas dela.
+- **DIFAL.** A base (única ou dupla) vem de tabelas de terceiros, e duas delas discordam em BA, CE, DF, GO, MT, PB e SP. A tela avisa nesses estados.
+- **Fundo de pobreza.** Só entra o que o estado cobra sobre quase tudo (RJ 2%, AL 1%). O que vale para produtos listados, você informa na coluna FCP.
+- **ISS.** Não há tabela nacional de alíquotas por município. Sem a sua informação, a tela usa 5%, o máximo da LC 116.
+- **IBS de 2029 em diante.** É estimativa. Cada estado e município ainda vai fixar a sua alíquota, ou usar a de referência do Senado.
+- **Zona Franca de Manaus, áreas de livre comércio, importação e exportação** têm regras próprias, que a estimativa dos tributos antigos não cobre.
+
+**O que fazer.** Use a comparação para ver a direção da mudança e achar erro de parametrização. Para formar preço ou recolher, confirme com o fiscal a alíquota do produto no estado.

@@ -48,14 +48,15 @@ e **se atualiza sozinha** quando o governo publica uma versão nova.
 
 | | |
 |---|---|
-| **Calcular nota** | Monte a nota item a item, com autocompletar de NCM e sugestão da classificação tributária. O resultado sai em forma de cupom, com o detalhamento de cada item. |
-| **Comparar datas** | A mesma nota em 2026 (ano de teste) e em 2027 (CBS para valer e Imposto Seletivo). |
+| **Calcular nota** | Monte a nota item a item, com autocompletar de NCM e sugestão da classificação tributária. Informe de onde sai e para onde vai: a tela diz de quem é cada tributo. O resultado sai em forma de cupom, com o detalhamento de cada item. |
+| **Comparar datas** | A mesma nota em duas datas, com os **tributos antigos e os novos lado a lado**: o que sai, o que fica e o que entra. **Ver ano a ano** mostra de 2026 a 2033. |
+| **Estado para estado, município para município** | ICMS interno ou interestadual (4%, 7% ou 12%), DIFAL, ISS do município e IBS do destino, pela regra de cada ano da transição. Mudanças já sancionadas de alíquota estadual entram na data certa. |
 | **Simples Nacional** | Em todas as abas: o painel *Quem emite a nota* define o regime. No Simples, a nota é calculada pela [calculadora oficial do Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional), com as alíquotas efetivas da LC 214/2025 pela receita dos últimos 12 meses, e o cupom mostra o DAS da nota, tributo por tributo. |
 | **Antes e depois** | Os tributos sobre o consumo de hoje (PIS/Cofins, ICMS/ISS, FCP, IPI, monofásico, ICMS-ST) ao lado dos de depois da reforma. Mostra o que migra, o que fica, o que é destacado ou embutido no custo e o preço estimado. Vale para indústria ou comércio, no lucro real, no presumido ou no **Simples Nacional**, com a escolha de recolher CBS e IBS dentro ou fora do DAS. |
-| **Conferir NF-e** | Abra o XML de uma NF-e ou NFC-e e confira, item por item, se a base, a CBS, o IBS e o Imposto Seletivo destacados batem com a calculadora oficial; ou confira **várias notas de uma vez** (vários XMLs ou um `.zip`), com o resumo de quais conferem e quais divergem. Serve para homologar o cálculo de um sistema emissor. |
+| **Conferir NF-e** | Abra (ou cole) o XML de uma NF-e ou NFC-e e confira, item por item, se a base, a CBS, o IBS e o Imposto Seletivo destacados batem com a calculadora oficial. A tela reconhece uma nota de homologação montada com **regras de outro ano** e confere por elas, mostra **todos os tributos** da nota e aponta totais, ICMS, DIFAL e PIS/Cofins que não fecham. Ou confira **várias notas de uma vez** (vários XMLs ou um `.zip`), com o resumo de quais conferem e quais divergem. Serve para homologar o cálculo de um sistema emissor. |
 | **Compartilhar, imprimir e exportar** | Um link leva a mesma nota para outra Calculadora RTC Fácil, cada aba vira PDF com as premissas usadas, e cada resultado (nota, comparação, antes e depois, conferência) sai numa planilha CSV para o Excel ou o LibreOffice. |
 
-- **Instaladores com ícone** para Windows, Debian/Ubuntu e Fedora, homologados automaticamente em cada sistema antes de cada versão. Abre pelo menu, sem terminal, e se encerra sozinha quando você fecha a aba. Não precisa de administrador, Git nem Java: o Java 25 é baixado na primeira abertura e renovado sozinho para receber as correções de segurança. Há também uma versão portátil, sem instalar.
+- **Instaladores com ícone** para Windows, Debian/Ubuntu e Fedora, homologados automaticamente em cada sistema antes de cada versão. Abre pelo menu, sem terminal, e se encerra sozinha quando você fecha a aba. No Windows, instala em *Arquivos de Programas* (pede administrador). Não precisa de Git nem Java: o Java 25 é baixado na primeira abertura e renovado sozinho para receber as correções de segurança. Há também uma versão portátil, sem instalar.
 - **Sempre na versão mais recente**: quando a Receita publica uma versão nova da [calculadora oficial](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular) ou da [do Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional), ela é baixada, compilada e posta em uso sozinha, sem fechar a tela. Um teste diário no GitHub confere se a versão nova funciona com a tela.
 - **Valores de 2027 já preenchidos e explicados**: CBS de 10,4% (referência de 10,5% fixada pelo Senado, menos 0,1 ponto) e IBS de 0,1% enquanto a base oficial não traz a referência, e Imposto Seletivo pela MP 1.399/2026, a partir de 2 de fevereiro de 2027. A tela sempre mostra de onde vem cada número.
 - **Pelo Aprendiz** (Ponte Jano): com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) instalado, o botão *Perguntar ao Aprendiz* abre o assistente ao lado, e a calculadora executa o que você pede em português: *qual a diferença de imposto do chocolate entre hoje e 01/03/2027*, *calcula o café em 01/07/2027*, *adiciona o chocolate na nota com valor 12,50*, *calcula a nota*, *resume a nota* e *qual o ncm do café*. Com o addon da calculadora, da [loja do Aprendiz](https://jano-projects.github.io/aprendiz-addons/), ele também tira dúvidas sobre a reforma e o uso da tela.
@@ -106,7 +107,7 @@ Nesse modo, **deixe a janela preta (terminal) aberta** enquanto usa e feche-a (o
 
 ### 4. Calcule
 
-1. Escolha a **data** e o **local** da operação.
+1. Escolha a **data**, o **destino** e, se for outro lugar, a **origem** da operação.
 2. Adicione os itens (NCM ou NBS, classificação tributária, valor e quantidade). Se preferir, comece por um exemplo (*Cesta básica*, *Compras do dia a dia*, *Serviços de uma empresa do lucro presumido* ou *Exemplo da documentação oficial*) ou abra o XML de uma NF-e.
 3. Clique em **Calcular tributos**.
 
@@ -122,8 +123,12 @@ Veja o [guia de uso](docs/guia-de-uso.md) para entender cada campo e o resultado
 <td width="50%"><a href="docs/imagens/antes-e-depois.png"><img src="docs/imagens/antes-e-depois.png" alt="Aba Antes e depois, com a carga de hoje, a de depois e o preço estimado"></a><br><sub><b>Antes e depois</b>: o que migra, o que fica e o preço estimado.</sub></td>
 </tr>
 <tr>
-<td width="50%"><a href="docs/imagens/conferir-nfe.png"><img src="docs/imagens/conferir-nfe.png" alt="Aba Conferir NF-e, com três itens que conferem e um que diverge da calculadora oficial"></a><br><sub><b>Conferir NF-e</b>: cada item da nota contra a calculadora oficial.</sub></td>
+<td width="50%"><a href="docs/imagens/conferir-nfe.png"><img src="docs/imagens/conferir-nfe.png" alt="Aba Conferir NF-e, com o resultado em duas datas e todos os tributos da nota"></a><br><sub><b>Conferir NF-e</b>: todos os tributos da nota e o que não fecha.</sub></td>
 <td width="50%"><a href="docs/imagens/simples-nacional.png"><img src="docs/imagens/simples-nacional.png" alt="Quadro do Simples Nacional comparando CBS e IBS dentro e fora do DAS"></a><br><sub><b>Simples Nacional</b>: dentro ou fora do DAS, para o consumidor e para o cliente empresa.</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/imagens/comparar-datas.png"><img src="docs/imagens/comparar-datas.png" alt="Quadro dos tributos antigos e novos em duas datas: o que sai, o que fica e o que entra"></a><br><sub><b>Comparar datas</b>: tributos antigos e novos, lado a lado.</sub></td>
+<td width="50%"><a href="docs/imagens/ano-a-ano.png"><img src="docs/imagens/ano-a-ano.png" alt="Tabela com todos os tributos da mesma venda de 2026 a 2033"></a><br><sub><b>Ano a ano</b>: a mesma venda entre dois estados, de 2026 a 2033.</sub></td>
 </tr>
 </table>
 

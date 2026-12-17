@@ -10,7 +10,7 @@
 window.EXEMPLOS = {
   cesta: {
     nome: "Cesta básica completa",
-    local: { uf: "SP", municipio: 3533403 },
+    local: { uf: "SP", municipio: 3550308 },
     itens: [
       ["Arroz tipo 1 5 kg", "10063021", "200003", 29.90, 5, "KG"],
       ["Feijão carioca 1 kg", "07133399", "200003", 8.49, 1, "KG"],
@@ -38,7 +38,7 @@ window.EXEMPLOS = {
   },
   diaadia: {
     nome: "Compras do dia a dia (com Imposto Seletivo)",
-    local: { uf: "SP", municipio: 3533403 },
+    local: { uf: "SP", municipio: 3550308 },
     itens: [
       ["Chocolate ao leite 90 g", "18063210", "000001", 7.99, 0.09, "KG"],
       ["Biscoito recheado 140 g", "19053100", "000001", 3.49, 0.14, "KG"],
@@ -56,7 +56,7 @@ window.EXEMPLOS = {
   },
   servicos: {
     nome: "Serviços de uma empresa do lucro presumido",
-    local: { uf: "SP", municipio: 3533403 },
+    local: { uf: "SP", municipio: 3550308 },
     // PIS/Cofins cumulativo (3,65%) e ISS: é o caso em que a troca por CBS mais pesa
     emitente: { regime: "presumido" },
     antesDepois: { iss: 5 },

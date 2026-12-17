@@ -10,10 +10,10 @@ Por até 20 minutos, na versão instalada; depois ela se encerra sozinha. Para e
 Pelo próprio sistema: *Aplicativos instalados* no Windows, `sudo apt remove calculadora-rtc` no Debian e no Ubuntu, `sudo dnf remove calculadora-rtc` no Fedora. No Linux, apague também a pasta `~/.local/share/calculadora-rtc`. Veja [desinstalar](solucao-de-problemas.md#desinstalar).
 
 ### Por que uma nota de 2026 mostra só centavos de tributo?
-Porque 2026 é o ano de teste: CBS de 0,9% e IBS de 0,1%, e itens com benefício (como a cesta básica) zeram até isso. A tela também não mostra PIS, Cofins, ICMS, ISS nem IPI, que continuam valendo integralmente em 2026. Veja o [ponto de atenção 1](pontos-de-atencao.md#1-o-resultado-mostra-só-os-tributos-novos).
+Porque 2026 é o ano de teste: CBS de 0,9% e IBS de 0,1%, e itens com benefício (como a cesta básica) zeram até isso. O cupom também não mostra PIS, Cofins, ICMS, ISS nem IPI, que continuam valendo integralmente em 2026: para vê-los, use *Comparar datas*. Veja o [ponto de atenção 1](pontos-de-atencao.md#1-o-cupom-mostra-só-os-tributos-novos).
 
 ### A comparação 2026 × 2027 mostra que os preços vão subir dez vezes?
-Não. Em 2027 a CBS substitui o PIS e a Cofins, que deixam de existir, mas a calculadora não mostra os tributos que saem. O aumento que aparece é a troca de um tributo pelo outro, e não um aumento de preço. Veja o [ponto de atenção 2](pontos-de-atencao.md#2-comparar-2026-com-2027-não-mostra-aumento-de-preço).
+Não. Em 2027 a CBS substitui o PIS e a Cofins, que deixam de existir. Olhe a linha **Todos os tributos** do quadro de *Comparar datas*, que soma os antigos e os novos: a dos novos, sozinha, mostra só a CBS entrando. Veja o [ponto de atenção 2](pontos-de-atencao.md#2-comparar-2026-com-2027-olhe-o-total-não-só-os-tributos-novos).
 
 ### Por que o resultado de 2027 aparece como "Simulado"?
 Porque, a partir de 2027, a calculadora oficial exige que as alíquotas sejam informadas e marca o resultado como simulação. A base oficial ainda não traz as alíquotas de referência desses anos, então a tela preenche estimativas e mostra de onde vem cada uma.
@@ -62,6 +62,18 @@ Depende de para quem você vende. Dentro do DAS, o cliente empresa só aproveita
 ### Como confiro se o meu sistema emissor calcula a CBS e o IBS certo?
 
 Emita notas de teste no sistema, abra os XMLs na aba *Conferir NF-e* e clique em **Conferir com a calculadora oficial**. A tela mostra, item por item, se a base, a CBS, o IBS e o Imposto Seletivo batem, e o que diverge. **Baixar planilha (CSV)** gera uma planilha para registrar a homologação. Para muitas notas, **Conferir várias notas** recebe vários XMLs (ou um `.zip`) de uma vez e mostra quais conferem e quais divergem. Veja o [guia de uso](guia-de-uso.md#conferir-nf-e).
+
+### Minha nota de teste foi emitida em 2026 com alíquotas de 2027. Por que ela confere?
+
+Porque a tela reconhece, pelas alíquotas, que a nota de **homologação** foi montada para 2027, e confere pelas regras de 2027 (04/01/2027, o primeiro dia útil). Um cartão ao lado mostra o resultado pela data de emissão. Em nota de **produção**, a data nunca muda sozinha. Você pode escolher outra data em *Regras usadas na conferência*. Lembre que a SEFAZ valida pela data de emissão.
+
+### Vendo para outro estado. O que muda?
+
+Até 2032, o ICMS é do estado de origem, a 7% ou 12% (4% se a mercadoria for importada), e, na venda a consumidor final, quem vende paga também o DIFAL ao estado de destino. O IBS vai sempre para o destino. Informe origem e destino em *De onde sai e para onde vai*, na aba *Calcular nota*. Veja o [ponto de atenção 20](pontos-de-atencao.md#20-estado-para-estado-e-município-para-município-o-que-a-tela-não-sabe).
+
+### De onde vem a alíquota de ISS do meu município?
+
+De você. Não há tabela nacional, e a tela usa 5% (o máximo da lei) até você informar a do município, que fica guardada neste navegador.
 
 ### Como mando uma nota para outra pessoa?
 

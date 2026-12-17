@@ -100,8 +100,10 @@ async function comparar() {
       return resultado;
     };
     const [ra, rb] = await Promise.all([rodar(a, "a"), rodar(b, "b")]);
-    estado.ultimaComparacao = { a, b, ra, rb };
-    renderizarComparacao(a, b, ra, rb);
+    const todos = async (d, r) => (r.das ? tributosDoSimples(d, r) : somarTributos(d, r));
+    const ta = await todos(a, ra), tb = await todos(b, rb);
+    estado.ultimaComparacao = { a, b, ra, rb, ta, tb };
+    renderizarComparacao(a, b, ra, rb, ta, tb);
     st.textContent = avisosCmp.join(" ");
     salvar();
   } catch (e) {
@@ -114,11 +116,11 @@ async function comparar() {
 }
 
 /** Cartões com o total de cada data e a tabela por item, com barras proporcionais ao maior valor. */
-function renderizarComparacao(a, b, ra, rb) {
+function renderizarComparacao(a, b, ra, rb, ta, tb) {
   const fmt = (d) => new Date(d + "T12:00").toLocaleDateString("pt-BR");
-  const card = (d, r) => `<div class="cmp-card"><h3>${fmt(d)}</h3><div class="valor">${brl(r.tot.tributos)}</div>
-    <div class="det">CBS ${brl(r.tot.cbs)} · IBS ${brl(r.tot.ibs)}${r.tot.is ? " · IS " + brl(r.tot.is) : ""}<br>
-    ${pct(r.tot.valor ? r.tot.tributos / r.tot.valor * 100 : 0)} do valor dos itens${r.comErro ? ` · <span class="mais">${r.comErro} com erro</span>` : ""}
+  const card = (d, r, t) => `<div class="cmp-card"><h3>${fmt(d)}</h3><div class="valor">${brl(r.das ? r.tot.tributos : t.total)}</div>
+    <div class="det">${r.das ? "" : `Todos os tributos: antigos ${brl(t.antigos)} + novos ${brl(t.novos)}<br>`}CBS ${brl(r.tot.cbs)} · IBS ${brl(r.tot.ibs)}${r.tot.is ? " · IS " + brl(r.tot.is) : ""}<br>
+    Tributos novos: ${pct(r.tot.valor ? r.tot.tributos / r.tot.valor * 100 : 0)} do valor dos itens${r.comErro ? ` · <span class="mais">${r.comErro} com erro</span>` : ""}
     ${r.das ? `<br>DAS desta nota: <strong>${brl(r.das.total)}</strong>${r.modo === "sn-dentro" ? " (CBS e IBS dentro dele)" : r.modo === "sn-fora" ? " (sem CBS e IBS)" : ""}` : ""}</div></div>`;
   // Simples: a CBS e o IBS de 2027 em diante saem de dentro do DAS. Mostra que a guia não muda.
   const notaSimples = ra.das && rb.das
@@ -126,7 +128,7 @@ function renderizarComparacao(a, b, ra, rb) {
         ? `<strong>Simples Nacional:</strong> o DAS desta nota é o mesmo nas duas datas (${brl(rb.das.total)}). A diferença acima é só o que passa a ser <em>destacado</em> na nota: a parte da guia que antes era PIS/Cofins passa a ser CBS (e um pouco de IBS). Não é um imposto a mais.`
         : `<strong>Simples Nacional:</strong> o DAS desta nota vai de ${brl(ra.das.total)} para ${brl(rb.das.total)}. ${rb.modo === "sn-fora" || ra.modo === "sn-fora" ? "Com CBS e IBS por fora, eles saem da guia e são pagos à parte, com crédito das compras." : "A alíquota efetiva muda entre os anos (6ª faixa) ou a faixa mudou."}`}</p>`
     : "";
-  const dif = rb.tot.tributos - ra.tot.tributos;
+  const dif = rb.tot.tributos - ra.tot.tributos, difTodos = tb.total - ta.total;
   const maxT = Math.max(...ra.itens.map((i) => i.cbs + i.ibs + i.is), ...rb.itens.map((i) => i.cbs + i.ibs + i.is), 0.01);
   let linhas = "";
   for (const ia of ra.itens) {
@@ -138,14 +140,16 @@ function renderizarComparacao(a, b, ra, rb) {
       <td class="n ${d > 0.004 ? "mais" : d < -0.004 ? "menos" : ""}">${d > 0.004 ? "+" : ""}${brl(d)}</td></tr>`;
   }
   $("#cmp-resultado").innerHTML = `
-    <div class="cmp-cards">${card(a, ra)}${card(b, rb)}
+    <div class="cmp-cards">${card(a, ra, ta)}${card(b, rb, tb)}
       ${ra.das && rb.das ? (() => { const dd = arred2(rb.das.total - ra.das.total); return `<div class="cmp-card"><h3>Diferença no DAS</h3>
         <div class="valor ${dd > 0.01 ? "mais" : dd < -0.01 ? "menos" : ""}">${dd > 0.01 ? "+" : ""}${brl(Math.abs(dd) < 0.02 ? 0 : dd)}</div>
         <div class="det">no que a empresa do Simples paga na guia${Math.abs(dd) < 0.02 ? " (centavos de arredondamento não contam)" : ""}.<br>
         Destacado na nota: ${dif > 0 ? "+" : ""}${brl(dif)} de CBS e IBS</div></div>`; })()
-      : `<div class="cmp-card"><h3>Diferença</h3><div class="valor ${dif > 0 ? "mais" : dif < 0 ? "menos" : ""}">${dif > 0 ? "+" : ""}${brl(dif)}</div>
-      <div class="det">nos tributos novos da nota, de uma data para a outra</div></div>`}</div>
+      : `<div class="cmp-card"><h3>Diferença</h3><div class="valor ${corDif(difTodos)}">${sinalDe(difTodos)}${brl(difTodos)}</div>
+      <div class="det">em todos os tributos, de uma data para a outra<br>Só no destaque de CBS, IBS e IS: ${sinalDe(dif)}${brl(dif)}</div></div>`}</div>
     ${notaSimples}
+    ${quadroTributos(ta, tb)}
+    <h3 class="sub-ad">Tributos novos, item a item</h3>
     <div class="tabela-rolagem"><table><thead><tr><th>#</th><th>Item</th><th class="n">Valor</th>
       <th class="n">${fmt(a)}</th><th></th><th class="n">${fmt(b)}</th><th></th><th class="n">Diferença</th></tr></thead>
       <tbody>${linhas}</tbody></table></div>`;
@@ -168,10 +172,15 @@ function renderizarComparacao(a, b, ra, rb) {
  *   i' = i × fator da transição · preço = A' + ICMS + CBS + IBS (CBS e IBS por fora)                               */
 
 // Alíquota geral (modal) do ICMS de cada UF, PIS/Cofins de hoje e monofásico: em web/parametros.js, com a fonte.
-const ICMS_MODAL_2026 = PARAMETROS.icmsModal.valores;
 const CLASSIF_PISCOFINS_ZERO = new Set(PARAMETROS.pisCofins.classificacoes_zero); // cesta básica e hortifrúti
 const REGRAS_MONOFASICO = PARAMETROS.monofasico.regras.map((x) => ({ ...x, re: new RegExp(x.ncm) }));
 
+/** De onde veio o ICMS padrão da aba: alíquota geral, interestadual ou interestadual com DIFAL. */
+function textoIcmsPadrao() {
+  const op = operacaoDaTela(), x = icmsDaOperacao(dataAntes(), op);
+  if (!x.inter) return `ICMS padrão: alíquota geral de ${op.ufO} em 2026 (${pct(x.nominal, 1)})${x.fcp ? `, mais ${pct(x.fcp, 0)} de fundo de pobreza na coluna FCP` : ", sem fundo de pobreza"}.`;
+  return `ICMS padrão: ${pct(x.nominal, 0)} interestadual de ${op.ufO} para ${op.ufD}${x.difal ? `, mais o DIFAL de ${op.ufD} (${pct(x.difal * 100, 2)} do preço, base ${x.dupla ? "dupla" : "única"})` : ""}.`;
+}
 /** PIS/Cofins monofásico típico por NCM (alíquota somada, cobrada na indústria). */
 function monofasicoPadrao(ncm) {
   return REGRAS_MONOFASICO.find((x) => x.re.test(ncm))?.valor ?? null;
@@ -220,7 +229,7 @@ function padroesAntigos(it, isDet) {
     pc: CLASSIF_PISCOFINS_ZERO.has(it.cClassTrib) ? 0 : regime,
     mono: mono !== null, monoPct: mono ?? 12.5,
     icms: servico ? (num($("#ad-iss").value) ?? 5) : (num($("#ad-icms").value) ?? 18),
-    fcp: 0,
+    fcp: !servico && icmsAutomatico() && operacaoDaTela().ufO === operacaoDaTela().ufD ? fcpGeral(operacaoDaTela().ufO) : 0,
     st: !servico && stPadrao(it.codigo),
     ipi: !servico && isDet && num(it.aliqIS) !== null ? num(it.aliqIS) : 0,
   };
@@ -245,13 +254,12 @@ async function renderizarAntesDepois() {
   $("#ad-antes-texto").innerHTML = simples
     ? `Regras de 2026, em ${fmtData(dataAntes())}: PIS/Cofins e ICMS ou ISS dentro do DAS. O Simples não destaca a CBS e o IBS de teste.`
     : `Regras de 2026, em ${fmtData(dataAntes())}: PIS/Cofins, ICMS/ISS e IPI integrais, mais CBS e IBS de teste (compensados).`;
-  $("#ad-uf").textContent = uf;
   $("#ad-fabrica-caixa").hidden = !vendeComercio() && !simples;
   $("#ad-fabrica-caixa span").textContent = simples ? "Custo das compras (% do preço de venda)" : "Preço de fábrica (% do preço de venda)";
-  if ($("#ad-icms").dataset.uf !== uf) { $("#ad-icms").value = ICMS_MODAL_2026[uf] ?? PARAMETROS.icmsModal.padrao; $("#ad-icms").dataset.uf = uf; }
+  padroesDaUf();
   const snP = simples ? parametrosSimples(false) : null, snS = simples ? parametrosSimples(true) : null;
   const descSn = (p) => `${esc(p.nome)}, ${nFaixa(p.faixa)}, alíquota efetiva de ${pct(p.efetiva, 2)}`;
-  $("#ad-padroes-nota").innerHTML = (simples ? `<strong>Simples Nacional:</strong> PIS/Cofins e ICMS (ou ISS) saem do DAS pela partilha da LC 214/2025 — produtos: ${descSn(snP)}${estado.itens.some((i) => i.tipo === "nbs") ? `; serviços: ${descSn(snS)}` : ""}. A coluna de ICMS só vale para itens com ICMS-ST${snP.sublimite ? " e, acima do sublimite, para todos (ICMS e ISS fora do DAS)" : ", que sai do DAS"}. IRPJ, CSLL e contribuição previdenciária também estão no DAS, mas são renda e folha e não entram na conta. ` : "") + `ICMS padrão: alíquota geral de ${esc(uf)} em 2026 (${pct(ICMS_MODAL_2026[uf] ?? 18, 1)}), sem fundo de pobreza. <strong>Atenção:</strong> itens de cesta básica, medicamentos, combustíveis e outros costumam ter ICMS reduzido, isento ou por substituição tributária no estado. Ajuste esses itens na tabela.`;
+  $("#ad-padroes-nota").innerHTML = (simples ? `<strong>Simples Nacional:</strong> PIS/Cofins e ICMS (ou ISS) saem do DAS pela partilha da LC 214/2025 — produtos: ${descSn(snP)}${estado.itens.some((i) => i.tipo === "nbs") ? `; serviços: ${descSn(snS)}` : ""}. A coluna de ICMS só vale para itens com ICMS-ST${snP.sublimite ? " e, acima do sublimite, para todos (ICMS e ISS fora do DAS)" : ", que sai do DAS"}. IRPJ, CSLL e contribuição previdenciária também estão no DAS, mas são renda e folha e não entram na conta. ` : "") + `${textoIcmsPadrao()} <strong>Atenção:</strong> itens de cesta básica, medicamentos, combustíveis e outros costumam ter ICMS reduzido, isento ou por substituição tributária no estado. Ajuste esses itens na tabela.`;
 
   // alíquotas de CBS/IBS do cenário "depois" (mesmo quadro da comparação)
   const d = $("#ad-data").value;
@@ -297,7 +305,9 @@ function tributosAtuais(it, isDet) {
   const p = padroesAntigos(it, isDet);
   const servico = it.tipo === "nbs";
   const icmsPct = (valorAntigo(it, "icms", p.icms) || 0) + (servico ? 0 : (valorAntigo(it, "fcp", p.fcp) || 0));
-  const i = icmsPct / 100;
+  // item de NF-e para consumidor final de outro estado: a alíquota da nota é a interestadual, e o DIFAL soma
+  const difal = !servico && it.ad_icms !== undefined && it.ad_icms !== "" ? icmsDaOperacao(dataAntes(), operacaoDaTela(), num(it.ad_icms)).difal : 0;
+  const i = icmsPct / 100 + difal;
   const mono = !servico && valorAntigo(it, "mono", p.mono);
   const m = (valorAntigo(it, "monoPct", p.monoPct) || 0) / 100;
   const c = (valorAntigo(it, "pc", p.pc) || 0) / 100;
@@ -382,9 +392,9 @@ async function calcularAntesDepois() {
     const itens = estado.itens.map((it, k) => {
       const a = atuais[k];
       const na = rAntes.itens.find((x) => x.numero === k + 1) || {}, nd = rDepois.itens.find((x) => x.numero === k + 1) || {};
-      const is = nd.is || 0, Ad = a.L + is, i2 = a.i * fator;
+      const is = nd.is || 0, Ad = a.L + is, i2 = a.i * fatorDoIcms(it, d);
       const cbs = nd.cbs || 0, ibs = nd.ibs || 0;
-      const icmsD = i2 < 1 ? i2 * (Ad + (cbsNaBaseIcms ? cbs + ibs : 0)) / (1 - i2) : 0;
+      const icmsD = i2 < 1 ? i2 * (Ad + (cbsNaBaseIcms && !a.servico ? cbs + ibs : 0)) / (1 - i2) : 0;
       const antes = { pc: a.pcV + a.monoV, icms: a.icms, ipi: a.ipiV, cbsTeste: na.cbs || 0, ibsTeste: na.ibs || 0 };
       antes.total = antes.pc + antes.icms + antes.ipi;
       // o que chega embutido no custo (comércio) e o que é destacado nesta venda
@@ -535,7 +545,7 @@ function renderizarResultadoAntesDepois(itens, d, fator, cbsNaBaseIcms) {
           <tr><td>Hoje</td><td class="n">${brl(T.antes - T.embA)}</td><td class="n">${brl(T.embA)}</td><td class="n forte">${brl(T.antes)}</td><td class="n">${pct(T.P ? T.antes / T.P * 100 : 0, 1)}</td></tr>
           <tr><td>Depois</td><td class="n">${brl(T.depois - T.embD)}</td><td class="n">${brl(T.embD)}</td><td class="n forte">${brl(T.depois)}</td><td class="n">${pct(T.preco ? T.depois / T.preco * 100 : 0, 1)}</td></tr>
         </tbody></table>
-      <p class="nota">${comercio ? "Embutido no custo: IPI, Imposto Seletivo e PIS/Cofins monofásico pagos pela indústria, e ICMS por substituição tributária. " : ""}Não entram: tributos sobre a renda e a folha das empresas da cadeia, resíduos de etapas sem crédito, DIFAL e tributos de importação.</p>
+      <p class="nota">${comercio ? "Embutido no custo: IPI, Imposto Seletivo e PIS/Cofins monofásico pagos pela indústria, e ICMS por substituição tributária. " : ""}Não entram: tributos sobre a renda e a folha das empresas da cadeia, resíduos de etapas sem crédito, DIFAL pago pelo comprador e tributos de importação.</p>
     </div>
 
     <div class="migracao">

@@ -19,7 +19,7 @@ CBS e IBS formam o chamado **IVA dual**: incidem sobre o valor da operação, co
 |---|---|---|---|---|
 | **2026** | 0,9% (teste) | 0,1% estadual (teste) | Todos continuam integralmente | Alíquotas vêm da base oficial; resultado *Calculado*. Valores compensados com PIS/Cofins para quem cumpre as obrigações acessórias. |
 | **2027 e 2028** | Alíquota cheia, reduzida em 0,1 ponto percentual (referência de 10,5% para 2027 fixada pelo Senado; cobrada: 10,4%) | 0,05% estadual + 0,05% municipal | PIS e Cofins **extintos**; IPI zerado, exceto produtos com industrialização incentivada na Zona Franca de Manaus; **IS começa**; ICMS e ISS continuam integralmente | Alíquotas informadas; resultado *Simulado* |
-| **2029 a 2032** | Alíquota cheia | Sobe a cada ano: 10%, 20%, 30% e 40% da alíquota cheia | ICMS e ISS caem na mesma proporção: 90%, 80%, 70% e 60% | Alíquotas informadas; IBS sem valor publicado |
+| **2029 a 2032** | Alíquota cheia | Sobe a cada ano: 10%, 20%, 30% e 40% da alíquota cheia | ICMS e ISS caem na mesma proporção: 90%, 80%, 70% e 60% | IBS estimado, até o Senado fixar |
 | **2033** | Alíquota cheia | Alíquota cheia | ICMS e ISS **extintos** | Alíquotas informadas |
 
 Fonte: Emenda Constitucional 132/2023 (ADCT, arts. 125 a 129) e Lei Complementar 214/2025.

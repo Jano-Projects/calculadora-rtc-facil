@@ -33,7 +33,7 @@ curl -fs "$URL/api/calculadora/dados-abertos/ufs" | grep -c '"SP"' >/dev/null ||
 curl -fs "$URL/painel/ncm-classificacoes" | grep -c '"200003"' >/dev/null || falhar "relação NCM × classificação indisponível"
 
 RESP=$(curl -fs -X POST -H 'Content-Type: application/json' "$URL/api/calculadora/observabilidade/regime-geral" -d '{
-  "id":"fumaca","versao":"1.0.0","dhFatoGerador":"2026-11-23T12:00:00-03:00","municipio":3533403,"uf":"SP",
+  "id":"fumaca","versao":"1.0.0","dhFatoGerador":"2026-11-23T12:00:00-03:00","municipio":3550308,"uf":"SP",
   "itens":[{"numero":1,"ncm":"10063021","cst":"200","cClassTrib":"200003","baseCalculo":100,"quantidade":1,"unidade":"KG"},
            {"numero":2,"ncm":"18063210","cst":"000","cClassTrib":"000001","baseCalculo":100,"quantidade":1,"unidade":"KG"}]}')
 echo "$RESP" | grep -c '"objetos"' >/dev/null || falhar "proxy /api não repassou POST"

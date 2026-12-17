@@ -477,3 +477,72 @@ td.diverge { background: var(--ambar-claro); color: var(--ambar); }
 #nfe-lote { margin: .5rem 0 1rem; }
 .tab-lote td:first-child { max-width: 16rem; overflow-wrap: anywhere; }
 .sit-detalhe.nao-conferido td { color: var(--tinta-2); font-style: italic; }
+
+/* ---------------------------------------------------------------- tributos antigos e novos (web/tributos.js) */
+.quadro-trib { background: var(--branco); border: 1px solid var(--regua-forte); border-left: 4px solid var(--fiscal); border-radius: var(--raio); padding: .9rem 1rem; margin: 1.5rem 0; }
+.quadro-trib > h3 { margin: 0 0 .5rem; }
+.quadro-trib .composicao { border: 0; padding: .25rem 0 .75rem; }
+.quadro-trib .comp-linha { grid-template-columns: 6rem 1fr 7rem; }
+.quadro-trib .nota { margin: .6rem 0 0; max-width: 100ch; }
+.frase-trib { font-size: 1.05rem; margin: 0 0 .75rem; max-width: 90ch; }
+.s-st { background: #8FB4CC; }
+.tab-trib td, .tab-trib th { padding: .4rem .6rem; }
+.tab-trib .grupo-trib td { background: var(--papel); font-weight: 650; font-size: .82rem; }
+.tab-trib .sub-trib td { font-weight: 600; border-bottom: 1px solid var(--regua-forte); }
+.tab-trib tfoot td { border-top: 2px solid var(--tinta); font-size: 1rem; }
+.tab-trib small { color: var(--tinta-2); }
+.tab-trib td:last-child { min-width: 16rem; }
+.selo-trib { display: inline-block; min-width: 3.4rem; text-align: center; font-size: .75rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px; margin-right: .35rem; background: var(--papel); border: 1px solid var(--regua-forte); }
+.selo-trib.entra { background: var(--fiscal-claro); border-color: var(--fiscal); color: var(--fiscal); }
+.selo-trib.sai { background: #ECEFF0; color: var(--tinta-2); border-style: dashed; }
+.fase-trib { font-size: .85rem; color: var(--tinta-2); }
+.fase-trib.extinto { font-style: italic; }
+.ajuste-cmp { margin: .25rem 0 .9rem; max-width: 720px; }
+
+/* regras usadas na conferência, veredito, cenários e pontos */
+.regra-modos { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; }
+.regra-modos label { display: inline-flex; align-items: center; gap: .4rem; }
+.regra-modos small { color: var(--tinta-2); max-width: 34ch; line-height: 1.25; }
+.regra-modos input[type=date] { font: inherit; border: 1px solid var(--regua-forte); border-radius: 2px; padding: .15rem .4rem; }
+.regra-modos input[type=radio] { accent-color: var(--fiscal); }
+.regra-texto { margin: .75rem 0 .25rem; color: var(--tinta-2); max-width: 100ch; }
+.regra-texto.destaque { color: var(--tinta); background: var(--ambar-claro); border-left: 3px solid var(--ambar); padding: .5rem .75rem; }
+.nfe-cab small { display: block; font-weight: 400; color: var(--tinta-2); }
+.veredito { font-size: 1.1rem; padding: .8rem 1rem; border: 1px solid var(--regua-forte); border-left: 5px solid var(--regua-forte); border-radius: var(--raio); background: var(--branco); margin-bottom: 1rem; }
+.veredito span { display: block; font-size: .88rem; color: var(--tinta-2); }
+.veredito.confere { border-left-color: var(--fiscal); }
+.veredito.diverge { border-left-color: var(--ambar); }
+.veredito.erro { border-left-color: var(--erro); }
+.cenarios .cmp-card { padding: .75rem 1rem; }
+.cenarios .cmp-card .det { margin: .4rem 0; }
+.cenarios .btn-mini { margin-left: 0; }
+.cmp-card.em-uso { border-color: var(--fiscal); box-shadow: inset 0 3px 0 var(--fiscal); }
+.pontos { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.ponto { display: grid; grid-template-columns: 6rem 1fr; gap: .75rem; background: var(--branco); border: 1px solid var(--regua); border-radius: var(--raio); padding: .6rem .8rem; }
+.ponto p { margin: .15rem 0 0; font-size: .9rem; color: var(--tinta-2); max-width: 95ch; }
+.ponto-valores { margin-left: .75rem; white-space: nowrap; }
+.selo-ponto { font-size: .78rem; font-weight: 600; align-self: start; text-align: center; border-radius: 999px; padding: .1rem .5rem; border: 1px solid var(--regua-forte); color: var(--tinta-2); }
+.ponto.corrigir .selo-ponto { border-color: var(--erro); color: var(--erro); background: var(--erro-claro); }
+.ponto.confirmar .selo-ponto { border-color: var(--ambar); color: var(--ambar); background: var(--ambar-claro); }
+.ponto-ok { color: var(--fiscal); margin: 0; }
+#colar-xml { width: 100%; font-family: var(--mono); font-size: .8rem; border: 1px solid var(--regua-forte); border-radius: var(--raio); padding: .5rem; }
+@media (max-width: 700px) {
+  .ponto { grid-template-columns: 1fr; gap: .35rem; }
+  .selo-ponto { justify-self: start; }
+  .ponto-valores { margin-left: 0; display: block; }
+  .quadro-trib .comp-linha { grid-template-columns: 1fr auto; }
+  .quadro-trib .comp-linha .comp-barra { grid-column: 1 / -1; grid-row: 2; }
+}
+@media print { .ajuste-cmp, .cenarios button { display: none !important; } .quadro-trib, .ponto, .veredito { break-inside: avoid; } }
+
+/* ---------------------------------------------------------------- de onde sai e para onde vai (web/locais.js) */
+.campos-origem { margin-top: .5rem; }
+.op-resumo { margin: .75rem 0 .5rem; padding: .5rem .75rem .5rem 1.6rem; border-left: 3px solid var(--fiscal); background: var(--fiscal-claro); font-size: .9rem; }
+.op-resumo li { margin: .15rem 0; }
+.op-resumo:empty { display: none; }
+.op-proprias summary { cursor: pointer; color: var(--fiscal); font-size: .9rem; }
+.op-proprias .nota { margin: .5rem 0; font-size: .82rem; }
+.s-difal { background: #D08C3C; }
+.barra-ano { display: flex; height: 14px; min-width: 9rem; background: var(--papel); border-radius: 3px; overflow: hidden; }
+.tab-tempo td:last-child { min-width: 0; }
+.tab-tempo th .seg { width: .8rem; height: .8rem; border-radius: 2px; vertical-align: -1px; }

@@ -32,19 +32,35 @@ O que a ferramenta **acrescenta** são conveniências de entrada e leitura. Toda
 
 | | Comparar datas | Antes e depois |
 |---|---|---|
-| Mostra | Só os tributos novos (CBS, IBS, IS) em duas datas | Os tributos de hoje (PIS/Cofins, ICMS/ISS, IPI) **e** os de depois (CBS, IBS, IS e o ICMS/ISS que fica) |
-| Valor do item | Usado como base de cálculo | Tratado como preço de hoje, com tributos embutidos |
-| De onde vêm os números | Todos da calculadora oficial | Os novos da calculadora oficial; os atuais são **estimados** pela tela |
-| Responde | "Como cada item passa a ser tributado?" | "Quanto pago hoje, quanto vou pagar, o que migra e o que fica?" |
-| Preço estimado | Não | Sim, com margem constante e repasse integral |
+| Mostra | Todos os tributos, antigos e novos, em duas datas (ou ano a ano) | Os tributos de hoje (PIS/Cofins, ICMS/ISS, IPI) **e** os de depois (CBS, IBS, IS e o ICMS/ISS que fica) |
+| Valor do item | Tratado como valor **sem** tributos | Tratado como preço de hoje, com tributos embutidos |
+| De onde vêm os números | Os novos da calculadora oficial; os antigos são **estimados** pela tela | Os novos da calculadora oficial; os atuais são **estimados** pela tela |
+| Responde | "Para receber o mesmo valor líquido, o que sai, o que fica e o que entra?" | "Quanto pago hoje, quanto vou pagar, o que migra e o que fica?" |
+| Preço estimado | O total cobrado em cada data | Sim, com margem constante e repasse integral |
+
+## Data de emissão × data das regras
+
+| | Data de emissão | Data das regras |
+|---|---|---|
+| O que é | A que está no XML (`dhEmi`) | A que a tela usa para conferir a NF-e |
+| Quando diferem | — | Nota de homologação com alíquotas de um ano seguinte, ou data escolhida por você |
+| Para que serve | É por ela que a SEFAZ valida | Homologar hoje um sistema que já está parametrizado para 2027 |
+
+## Origem × destino
+
+| | Origem (quem vende) | Destino (quem recebe) |
+|---|---|---|
+| ICMS | ✔ do estado de origem | Só o DIFAL, na venda interestadual a consumidor final |
+| ISS | ✔ em regra, do município de quem presta | Nas exceções da LC 116, art. 3º |
+| IBS | — | ✔ estado e município |
 
 ## Destacado × embutido × não incluído
 
 | | O que é | Exemplos |
 |---|---|---|
-| **Destacado nesta venda** | Aparece na nota fiscal de quem vende | ICMS, PIS/Cofins normal, CBS, IBS |
+| **Destacado nesta venda** | Aparece na nota fiscal de quem vende | ICMS, DIFAL pago pelo vendedor, PIS/Cofins normal, CBS, IBS |
 | **Embutido no custo** | Pago numa etapa anterior, sem crédito; vira custo e entra no preço | IPI e Imposto Seletivo (na venda do comércio), PIS/Cofins monofásico, ICMS-ST |
-| **Não incluído** | Faz parte do preço, mas a ferramenta não calcula | IRPJ, CSLL, INSS patronal, resíduos de etapas sem crédito, DIFAL, importação |
+| **Não incluído** | Faz parte do preço, mas a ferramenta não calcula | IRPJ, CSLL, INSS patronal, resíduos de etapas sem crédito, importação, DIFAL pago pelo comprador (a tela só avisa) |
 
 Detalhes em [tributos e bases](tributos-e-bases.md).
 
@@ -63,7 +79,7 @@ Detalhes em [tributos e bases](tributos-e-bases.md).
 |---|---|---|---|
 | Itens da nota | ✔ (edita aqui) | ✔ (usa os mesmos) | — |
 | Alíquota de Imposto Seletivo de cada item | ✔ | ✔ (o mesmo valor) | — |
-| UF e município | ✔ (edita aqui) | ✔ (usa os mesmos) | — |
+| Origem, destino e quem compra | ✔ (edita aqui) | ✔ (usa os mesmos) | — |
 | Data | uma, só desta aba | duas, só desta aba | segue a data da aba Calcular |
 | Alíquotas de CBS e IBS (2027 em diante) | só desta aba | uma por data, só desta aba | — |
 

@@ -607,6 +607,7 @@ function aplicarEmitente(o) {
 async function aoMudarEmitente() {
   renderizarEmitente();
   $("#bloco-aliquotas").hidden = !precisaAliquotas(dataOp());
+  padroesDaUf(); renderizarOperacao(); // no Simples não há DIFAL nem ICMS à parte
   await preencherAliquotasReferencia(false);
   salvar();
   const aba = $(".abas button[aria-selected=true]")?.dataset.aba;

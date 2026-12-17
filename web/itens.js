@@ -45,6 +45,7 @@ function renderizarItens() {
     lista.appendChild(el);
     atualizarDescricaoCodigo(el, it);
   });
+  renderizarOperacao(); // a linha do ISS só aparece quando há serviço
 }
 
 /** Ajusta o rótulo e o tamanho do campo de código: NCM (mercadoria, 8 dígitos) ou NBS (serviço, 9 dígitos). */
@@ -309,6 +310,7 @@ async function montarOperacao(data, opcoes = {}) {
   const ano = anoDe(data);
   const erros = [];
   const avisos = [];
+  let liquidos = 0;
   let aliq = null;
   if (ano >= ANO_ALIQ_OBRIGATORIA) {
     aliq = opcoes.aliquotas || {
@@ -325,7 +327,10 @@ async function montarOperacao(data, opcoes = {}) {
     if (!/^\d{6}$/.test(it.cClassTrib)) erros.push(`${rot}: escolha a classificação tributária.`);
     if (num(it.valor) === null || num(it.valor) < 0) erros.push(`${rot}: informe o valor.`);
     // A aba "Antes e depois" envia bases calculadas (valor sem os tributos atuais); as outras usam o valor digitado
-    const valor = opcoes.bases ? opcoes.bases[i] : num(it.valor);
+    // Item de NF-e: a base é o valor sem ICMS e PIS/Cofins (it.liq), enquanto o valor não for mudado à mão. No Simples, a base é a receita.
+    const daNfe = !opcoes.bases && it.liq !== undefined && num(it.valor) === it.liqDe && !emiteSimples();
+    const valor = opcoes.bases ? opcoes.bases[i] : daNfe ? it.liq : num(it.valor);
+    if (daNfe && it.liq !== it.liqDe) liquidos++;
     const qtd = num(it.quantidade);
     if (qtd !== null && qtd <= 0) erros.push(`${rot}: a quantidade deve ser maior que zero.`);
 
@@ -363,6 +368,10 @@ async function montarOperacao(data, opcoes = {}) {
       }
     }
     itens.push(item);
+  }
+  if (liquidos) {
+    const msg = "Itens da NF-e: CBS e IBS calculados sobre o valor sem ICMS e PIS/Cofins.";
+    if (avisos.length) avisos[0] = `${msg} ${avisos[0]}`; else avisos.push(msg);
   }
   if (!itens.length) erros.push("Adicione pelo menos um item.");
   const uf = opcoes.uf || $("#op-uf").value, mun = Number(opcoes.municipio || $("#op-mun").value);

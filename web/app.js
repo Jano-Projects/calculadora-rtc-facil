@@ -42,7 +42,8 @@ const salvar = () => {
     localStorage.setItem("calc-rtc", JSON.stringify({
       itens: estado.itens.map(({ verOpcoes, ...i }) => i), data: $("#op-data").value, uf: $("#op-uf").value, mun: $("#op-mun").value,
       cmpA: $("#cmp-a").value, cmpB: $("#cmp-b").value, adData: $("#ad-data").value,
-      adVendedor: $("#ad-vendedor").value, adFabrica: $("#ad-fabrica").value, adIcmsBase: $("#ad-icms-base").value,
+      adVendedor: $("#ad-vendedor").value, adFabrica: $("#ad-fabrica").value, adIcmsBase: $("#ad-icms-base").value, adIcmsBaseUf: $("#ad-icms-base").dataset.uf || "",
+      ufOrig: $("#op-uf-orig").value, munOrig: $("#op-mun-orig").value, cliente: $("#op-cliente").value, mercadoria: $("#op-mercadoria").value, issLocal: $("#ad-iss-local").value, nfeRegra: estado.nfeRegra || null,
       emitente: emitente(),
       nfe: estado.nfe || null,
     }));
@@ -69,7 +70,7 @@ async function comprimir(texto, sentido) {
 async function linkDaNota() {
   salvar();
   const dados = JSON.parse(localStorage.getItem("calc-rtc") || "{}");
-  delete dados.nfe; // a NF-e pode ser grande e tem dados de terceiros: não vai no link
+  delete dados.nfe; delete dados.nfeRegra; // a NF-e pode ser grande e tem dados de terceiros: não vai no link
   const json = JSON.stringify(dados);
   const corpo = typeof CompressionStream === "function" ? "z" + b64url(await comprimir(json, "c")) : "j" + b64url(new TextEncoder().encode(json));
   return `${location.origin}${location.pathname}#nota=${corpo}`;
@@ -248,14 +249,18 @@ async function carregarUfs() {
   estado.ufs = await dadoAberto("/ufs");
   estado.ufs.sort((a, b) => a.sigla.localeCompare(b.sigla));
   $("#op-uf").innerHTML = estado.ufs.map((u) => `<option value="${esc(u.sigla)}">${esc(u.sigla)} — ${esc(u.nome)}</option>`).join("");
+  $("#op-uf-orig").innerHTML = `<option value="">Mesmo local do destino</option>` + $("#op-uf").innerHTML;
 }
 
+// Capital de cada UF (código IBGE): município que a tela escolhe ao trocar de estado
+const CAPITAL = {AC: 1200401, AL: 2704302, AP: 1600303, AM: 1302603, BA: 2927408, CE: 2304400, DF: 5300108, ES: 3205309, GO: 5208707, MA: 2111300, MT: 5103403, MS: 5002704, MG: 3106200, PA: 1501402, PB: 2507507, PR: 4106902, PE: 2611606, PI: 2211001, RJ: 3304557, RN: 2408102, RS: 4314902, RO: 1100205, RR: 1400100, SC: 4205407, SP: 3550308, SE: 2800308, TO: 1721000};
 /** Preenche os municípios da UF (o código IBGE do município define o IBS municipal). */
-async function carregarMunicipios(uf, selecionar) {
+async function carregarMunicipios(uf, selecionar, campo = "#op-mun") {
   const lista = await dadoAberto("/ufs/municipios?siglaUf=" + encodeURIComponent(uf));
   lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  const sel = $("#op-mun");
+  const sel = $(campo);
   sel.innerHTML = lista.map((m) => `<option value="${m.codigo}">${esc(m.nome)}</option>`).join("");
+  if (!selecionar && CAPITAL[uf]) sel.value = String(CAPITAL[uf]);
   if (selecionar && lista.some((m) => String(m.codigo) === String(selecionar))) sel.value = String(selecionar);
 }
 
@@ -280,8 +285,10 @@ async function aoMudarData() {
   $("#cons-data").textContent = new Date(d + "T12:00").toLocaleDateString("pt-BR");
   $("#bloco-aliquotas").hidden = !precisaAliquotas(d);
   await Promise.allSettled([carregarClassificacoes(d), preencherAliquotasReferencia(true)]);
+  padroesDaUf();
   renderizarItens();
   renderizarEmitente();
+  renderizarOperacao();
   salvar();
 }
 
@@ -307,7 +314,7 @@ async function aliquotasReferencia(data, uf, mun) {
   ref.divergentes = [];
   if (anoDe(data) >= ANO_ALIQ_OBRIGATORIA) {
     for (const k of ["cbs", "ibsEstadual", "ibsMunicipal"]) {
-      const e = ESTIMATIVAS(anoDe(data))[k];
+      const e = k === "cbs" || anoDe(data) < 2029 ? ESTIMATIVAS(anoDe(data))[k] : undefined;
       if (ref[k] && e !== undefined && Math.abs(ref[k] - e) > 0.0001) ref.divergentes.push({ k, oficial: ref[k], estimativa: e });
     }
   }
@@ -315,8 +322,12 @@ async function aliquotasReferencia(data, uf, mun) {
   // (por isso a API passou a exigir que sejam informadas). Sem referência, usamos uma estimativa marcada.
   const estimadas = [];
   const ano = anoDe(data);
+  // alíquota própria do estado ou do município, informada pela pessoa (2029 em diante): vale sobre a estimativa
+  const proprias = ibsProprio(uf, mun, ano);
+  ref.proprias = ["ibsEstadual", "ibsMunicipal"].filter((k) => proprias[k] !== undefined);
+  for (const k of ref.proprias) ref[k] = proprias[k];
   for (const k of ["cbs", "ibsEstadual", "ibsMunicipal"]) {
-    if (ano >= ANO_ALIQ_OBRIGATORIA && !ref[k]) {
+    if (ano >= ANO_ALIQ_OBRIGATORIA && !ref[k] && !ref.proprias.includes(k)) {
       const e = ESTIMATIVAS(ano)[k];
       ref[k] = e ?? null;
       if (e !== undefined) estimadas.push(k);
@@ -344,7 +355,7 @@ const ESTIMATIVAS = (ano) => {
   const ref = referenciaCbs(ano).valor;
   return {
     cbs: ano <= 2028 ? Math.round((ref - REDUCAO_CBS_2027_2028) * 100) / 100 : ref,
-    ...(ano <= 2028 ? { ibsEstadual: PARAMETROS.ibs20272028.estadual, ibsMunicipal: PARAMETROS.ibs20272028.municipal } : {}),
+    ...(ano <= 2028 ? { ibsEstadual: PARAMETROS.ibs20272028.estadual, ibsMunicipal: PARAMETROS.ibs20272028.municipal } : ibsEstimado(ano)),
   };
 };
 const NOMES_ALIQ = { cbs: "CBS", ibsEstadual: "IBS estadual", ibsMunicipal: "IBS municipal" };
@@ -365,13 +376,15 @@ function notaAliquotas(ref, d) {
     const ano = anoDe(d);
     // Os valores de 2027 e 2028 são de lei (CBS fixada pelo Senado, IBS pela EC 132): só não estão na base oficial.
     // É estimativa quando a CBS do ano ainda não foi fixada e a tela repete a do último ano fixado.
-    const estimativa = ref.estimadas.includes("cbs") && !referenciaCbs(ano).fixada;
+    const estimativa = (ref.estimadas.includes("cbs") && !referenciaCbs(ano).fixada) || (ano >= 2029 && ref.estimadas.some((k) => k !== "cbs"));
     partes.push(`<strong>${estimativa ? "Estimativa" : "Fora da base oficial"}:</strong> a base oficial não traz alíquota de referência de ${ano} para ${ref.estimadas.map((k) => NOMES_ALIQ[k]).join(", ")}.`
       + (ref.estimadas.includes("cbs") ? origemCbs(ano) : "")
-      + (ref.estimadas.some((k) => k !== "cbs") ? ` IBS de ${pct(PARAMETROS.ibs20272028.estadual)} + ${pct(PARAMETROS.ibs20272028.municipal)}, fixado pela Emenda Constitucional 132 para 2027 e 2028.` : ""));
+      + (ref.estimadas.some((k) => k !== "cbs") && ano >= 2029 ? ` IBS: ${ano >= 2033 ? "alíquota cheia" : `${(ano - 2028) * 10}% da alíquota cheia`} estimada em ${pct(PARAMETROS.ibsEstimativa.total, 1)} (${PARAMETROS.ibsEstimativa.fonte}); a divisão entre estado e município é hipótese desta ferramenta.`
+        : ref.estimadas.some((k) => k !== "cbs") ? ` IBS de ${pct(PARAMETROS.ibs20272028.estadual)} + ${pct(PARAMETROS.ibs20272028.municipal)}, fixado pela Emenda Constitucional 132 para 2027 e 2028.` : ""));
   }
+  if (ref.proprias?.length) partes.push(`<strong>Alíquota própria:</strong> ${ref.proprias.map((k) => NOMES_ALIQ[k]).join(" e ")} como você informou para este local.`);
   if (ref.faltando.length) partes.push(`<strong>Informe ${ref.faltando.map((k) => NOMES_ALIQ[k]).join(" e ")}:</strong> ainda não há valor publicado para ${anoDe(d)}.`);
-  if (!ref.estimadas.length && !ref.faltando.length) partes.push(`Preenchidas com as alíquotas de referência da base oficial para ${new Date(d + "T12:00").toLocaleDateString("pt-BR")}.`);
+  if (!ref.estimadas.length && !ref.faltando.length && !ref.proprias?.length) partes.push(`Preenchidas com as alíquotas de referência da base oficial para ${new Date(d + "T12:00").toLocaleDateString("pt-BR")}.`);
   if (ref.divergentes.length) {
     partes.push(`<strong>Atenção:</strong> ${ref.divergentes.map((x) => `a base oficial traz ${NOMES_ALIQ[x.k]} de ${pct(x.oficial, 2)}`).join(", ")},`
       + ` diferente da estimativa que esta ferramenta usaria (${ref.divergentes.map((x) => pct(x.estimativa, 2)).join(", ")}). Vale a oficial.`);

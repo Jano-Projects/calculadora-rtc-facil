@@ -7,7 +7,7 @@
 | Aba | Para que serve |
 |---|---|
 | **Calcular nota** | Montar uma nota com seus itens e calcular CBS, IBS e Imposto Seletivo. |
-| **Comparar datas** | Calcular a mesma nota em duas datas e ver a diferença nos tributos novos, item a item. |
+| **Comparar datas** | Calcular a mesma nota em duas datas, com os tributos antigos e os novos lado a lado, ou ano a ano de 2026 a 2033. |
 | **Antes e depois** | Comparar a carga de hoje (PIS/Cofins, ICMS/ISS, IPI) com a de depois da reforma (CBS, IBS, IS e o ICMS/ISS que fica), com o preço estimado. |
 | **Conferir NF-e** | Abrir o XML de uma NF-e ou NFC-e, conferir CBS, IBS e Imposto Seletivo destacados contra a calculadora oficial e levar os itens para as outras abas. |
 | **Consultar códigos** | Procurar NCM por código ou descrição e ver as classificações tributárias vigentes. |
@@ -38,8 +38,10 @@ Na tela, esses dados aparecem com os selos **vale em todas as abas** e **só nes
 
 - **Data da operação**: define as regras aplicadas. Na API ela corresponde ao campo `dhFatoGerador`.
   - **2026**: ano de teste. CBS de 0,9% e IBS de 0,1%, compensados com PIS/Cofins. As alíquotas vêm da base oficial, e a calculadora **não aceita** alíquotas informadas.
-  - **A partir de 2027**: a calculadora oficial **exige** que as alíquotas sejam informadas, e o resultado aparece como *cálculo simulado*. Desde a versão 1.7.2 (e ainda na 1.7.3), a base oficial não traz alíquotas de referência para esses anos. Por isso a tela preenche as alíquotas, **sempre dizendo de onde vêm**: CBS de 10,4% em 2027 (a referência de 10,5% fixada pelo Senado em 09/12/2026, menos 0,1 ponto), a mesma como **estimativa** em 2028 até o Senado fixar a do ano, e IBS de 0,05% + 0,05% em 2027 e 2028, fixados pela Emenda Constitucional 132. De 2029 em diante o IBS fica em branco para você informar. Se a Receita voltar a publicar referências, elas passam a ser usadas automaticamente.
-- **UF e município**: local da operação. Importa para o IBS.
+  - **A partir de 2027**: a calculadora oficial **exige** que as alíquotas sejam informadas, e o resultado aparece como *cálculo simulado*. Desde a versão 1.7.2 (e ainda na 1.7.3), a base oficial não traz alíquotas de referência para esses anos. Por isso a tela preenche as alíquotas, **sempre dizendo de onde vêm**: CBS de 10,4% em 2027 (a referência de 10,5% fixada pelo Senado em 09/12/2026, menos 0,1 ponto), a mesma como **estimativa** em 2028 até o Senado fixar a do ano, e IBS de 0,05% + 0,05% em 2027 e 2028, fixados pela Emenda Constitucional 132. De 2029 em diante o IBS é uma **estimativa** (18,7% de alíquota cheia, em degraus), ou a alíquota própria que você informar para o estado e o município. Se a Receita voltar a publicar referências, elas passam a ser usadas automaticamente.
+- **Destino** (UF e município): onde o bem é entregue ou o serviço é prestado. É o lugar do IBS.
+- **Origem** (UF e município): de quem vende. É o lugar do ICMS e, em regra, do ISS. Se for outro estado, aparecem **Quem compra** (revenda, uso ou consumo, consumidor final) e **Mercadoria** (nacional ou importada), que definem a alíquota interestadual e o DIFAL.
+- **Alíquotas próprias**: ISS do município e IBS do estado e do município por ano. Ficam guardadas neste navegador, por local (*Começar do zero* as apaga).
 
 ## Quem emite a nota
 
@@ -92,7 +94,7 @@ A relação NCM × classificação é extraída do banco da versão instalada da
 
 ### Exemplos prontos
 
-- **Cesta básica completa**: 22 itens em Nova Odessa/SP, incluindo hortifrúti (Anexo XV) e óleo de soja (Anexo VII, redução de 60%).
+- **Cesta básica completa**: 22 itens em São Paulo/SP, incluindo hortifrúti (Anexo XV) e óleo de soja (Anexo VII, redução de 60%).
 - **Compras do dia a dia (com Imposto Seletivo)**: 12 itens com tributação cheia, itens de higiene com redução e bebidas sujeitas ao IS.
 - **Serviços de uma empresa do lucro presumido**: 3 serviços (NBS), o caso em que a troca do PIS/Cofins de 3,65% pela CBS mais pesa. Bom para testar a aba *Antes e depois*.
 - **Exemplo da documentação oficial**: o mesmo caso do repositório da Receita, em Porto Alegre/RS.
@@ -109,6 +111,20 @@ A relação NCM × classificação é extraída do banco da versão instalada da
 
 As abas *Comparar datas*, *Antes e depois* e *Conferir NF-e* têm o botão **Imprimir ou salvar PDF**. A impressão tira botões e campos de edição e põe no topo a data e a versão do motor. No *Antes e depois*, o quadro **Premissas deste cálculo** registra as hipóteses usadas. Para gerar PDF, escolha "Salvar como PDF" na janela de impressão do navegador.
 
+### Ver ano a ano
+
+Em *Comparar datas*, **Ver ano a ano (2026 a 2033)** calcula a mesma venda em 1º de julho de cada ano da transição, com a origem e o destino escolhidos, e marca os anos que dependem de estimativa.
+
+### Regras usadas na conferência de NF-e
+
+| Opção | Data das regras |
+|---|---|
+| **Automático** | A de emissão. Em nota de homologação com alíquotas de um ano seguinte, o primeiro dia útil dele (04/01/2027). Nota de produção fica sempre na emissão, com um aviso |
+| **Data de emissão** | Sempre a da nota |
+| **Outra data** | A que você escolher |
+
+A escolha vale para a nota aberta e para o lote. O resultado traz todos os tributos da nota, os pontos a corrigir ou confirmar e a mesma venda pelas regras de 2026 e pelas de depois.
+
 ### Baixar planilha (CSV)
 
 Todas as abas de resultado têm **Baixar planilha (CSV)**, que abre no Excel ou no LibreOffice (separador `;`, vírgula decimal):
@@ -116,7 +132,7 @@ Todas as abas de resultado têm **Baixar planilha (CSV)**, que abre no Excel ou 
 | Aba | Uma linha por item, com |
 |---|---|
 | *Calcular nota* | valor, base de CBS e IBS, redução, alíquota efetiva da CBS, CBS, IBS, Imposto Seletivo e situação; e o total |
-| *Comparar datas* | base, CBS, IBS e Imposto Seletivo em cada data e a diferença nos tributos; e o total |
+| *Comparar datas* | base, CBS, IBS, Imposto Seletivo, ICMS ou ISS, PIS/Cofins e IPI em cada data e as diferenças; e o total |
 | *Antes e depois* | preço de hoje, PIS/Cofins, ICMS, IPI e o total de hoje; CBS, IBS, Imposto Seletivo, ICMS e o total de depois; e o preço estimado |
 | *Conferir NF-e* | base, CBS, IBS e Imposto Seletivo da nota e da calculadora oficial, situação e o que diverge (no lote, também um CSV com uma nota por linha) |
 
@@ -150,11 +166,11 @@ Se a tela travar por causa de dados antigos e o botão não responder, abra o en
 
 ## Comparar datas
 
-Usa os itens, a UF e o município da aba *Calcular nota*. O resumo da nota aparece no topo, com um botão para voltar e editar. As datas e as alíquotas são próprias desta aba: para datas a partir de 2027, os campos de CBS e IBS aparecem ao lado da data, já preenchidos (com estimativa, quando a base oficial não tem o valor). Se algum item paga Imposto Seletivo, aparece também o quadro **Imposto Seletivo**, com a alíquota de cada um (a da MP, quando a tela a conhece, ou a que você informou). O mesmo valor fica guardado no item. Se uma das datas cair entre 1º de janeiro e 1º de fevereiro de 2027, o IS dela entra com zero e a tela avisa.
+Mostra **todos os tributos** da mesma nota em duas datas, antigos e novos, sobre o mesmo valor líquido: o que sai, o que fica e o que entra. Usa os itens, a origem e o destino da aba *Calcular nota*. O resumo da nota aparece no topo, com um botão para voltar e editar. As datas e as alíquotas são próprias desta aba: para datas a partir de 2027, os campos de CBS e IBS aparecem ao lado da data, já preenchidos (com estimativa, quando a base oficial não tem o valor). Se algum item paga Imposto Seletivo, aparece também o quadro **Imposto Seletivo**, com a alíquota de cada um (a da MP, quando a tela a conhece, ou a que você informou). O mesmo valor fica guardado no item. Se uma das datas cair entre 1º de janeiro e 1º de fevereiro de 2027, o IS dela entra com zero e a tela avisa.
 
 **Simples Nacional:** cada cartão mostra também o DAS da nota, e o terceiro cartão vira **Diferença no DAS**. Entre 2026 e 2027, dentro do DAS, ela é zero: a CBS destacada em 2027 é a parte da guia que antes era PIS/Cofins.
 
-**Atenção ao interpretar**: a calculadora mostra só os tributos **novos**. PIS, Cofins, ICMS, ISS e IPI não aparecem. Em 2027 a CBS **substitui** o PIS e a Cofins, então o aumento que aparece na comparação não é o aumento de preço para o consumidor. O que é realmente novo é o **Imposto Seletivo**.
+**Atenção ao interpretar**: o quadro mostra os tributos antigos e os novos. Os novos vêm da calculadora oficial; os antigos são estimados sobre o mesmo valor líquido. Em 2027 a CBS **substitui** o PIS e a Cofins: olhe a linha *Todos os tributos*, e não só a dos novos.
 
 **Pelo Aprendiz:** com o Aprendiz instalado, o botão *Perguntar ao Aprendiz* no topo abre o assistente ao lado. Peça, por exemplo, *qual a diferença de imposto entre hoje e 01/03/2027*: ele pergunta o produto, acha o NCM (mostra as opções se houver mais de um), monta a nota com um item de R$ 100,00 e compara as duas datas aqui. A nota anterior fica guardada, e o botão *Restaurar a nota anterior* a devolve. *Qual o ncm do café* procura o código na aba Consultar códigos.
 
@@ -195,17 +211,17 @@ Os tributos novos vêm da calculadora oficial. Os atuais são **estimativas** a 
 
 ## Conferir NF-e
 
-Abra o XML de uma NF-e (modelo 55) ou NFC-e (modelo 65), com ou sem o protocolo de autorização, ou clique em **Usar uma nota de exemplo**. O XML é lido no navegador e não sai do computador.
+Abra o XML de uma NF-e (modelo 55) ou NFC-e (modelo 65), com ou sem o protocolo de autorização. Ou clique em **Colar XML** (aceita o texto copiado da tela do navegador) ou em **Usar uma nota de exemplo**. O XML é lido no navegador e não sai do computador.
 
-**O que vai para as outras abas.** Cada item da nota vira um item da nota da tela, com descrição, NCM, classificação tributária, quantidade e valor (produto + frete + seguro + outras despesas − desconto). A data de emissão vira a data da operação, e o local passa a ser o do destinatário, ou o do emitente quando a nota não tem destinatário (NFC-e). No *Antes e depois*, cada item já chega com os tributos de hoje que a nota traz: ICMS, FCP, PIS/Cofins (incluindo o monofásico, pelo CST 04), substituição tributária e IPI. O **CRT** do emitente ajusta o painel *Quem emite a nota*: CRT 1, 2 ou 4 leva ao Simples (o 2, excesso de sublimite, com a receita acima de R$ 3,6 milhões); CRT 3, ao regime regular (lucro presumido se o PIS for de 0,65%). Uma nota do Simples de 2027 em diante com CBS destacada no grupo IBSCBS indica que o emitente optou por recolher por fora.
+**O que vai para as outras abas.** Cada item da nota vira um item da nota da tela, com descrição, NCM, classificação tributária, quantidade e valor (produto + frete + seguro + outras despesas − desconto). A data das regras (veja abaixo) vira a data da operação. O destino é, nesta ordem, o município do IBS declarado na nota, o endereço de entrega, o estabelecimento (retirada no balcão), o destinatário ou, sem ele, o emitente (NFC-e). A origem é o emitente, e quem compra vem dos indicadores da nota. Em *Calcular nota* e *Comparar datas*, a base de CBS e IBS de cada item é o valor sem ICMS, DIFAL, ISS e PIS/Cofins. No *Antes e depois*, cada item já chega com os tributos de hoje que a nota traz: ICMS, FCP, PIS/Cofins (incluindo o monofásico, pelo CST 04), substituição tributária e IPI. O **CRT** do emitente ajusta o painel *Quem emite a nota*: CRT 1, 2 ou 4 leva ao Simples (o 2, excesso de sublimite, com a receita acima de R$ 3,6 milhões); CRT 3, ao regime regular (lucro presumido se o PIS for de 0,65%). Uma nota do Simples de 2027 em diante com CBS destacada no grupo IBSCBS indica que o emitente optou por recolher por fora.
 
 **A conferência.** Para cada item, a calculadora oficial:
 
-1. monta a base de CBS e IBS e a do Imposto Seletivo com os valores da própria nota, pelas regras do ano de emissão. Por exemplo, o ICMS sai da base até 2032, o PIS/Cofins só em 2026 e o Imposto Seletivo entra de 2027 em diante;
+1. monta a base de CBS e IBS e a do Imposto Seletivo com os valores da própria nota, pelas regras da data escolhida. Por exemplo, o ICMS sai da base até 2032, o PIS/Cofins só em 2026 e o Imposto Seletivo entra de 2027 em diante;
 2. calcula CBS, IBS e Imposto Seletivo com o CST e a classificação tributária da nota;
 3. a tela compara com o que a nota destacou.
 
-As alíquotas usadas são as de **referência** para a data da nota, não as da nota, para mostrar se a nota usou a alíquota certa. Elas podem ser alteradas no quadro *Alíquotas da conferência*. Numa nota emitida antes de 2 de fevereiro de 2027, o Imposto Seletivo é conferido com alíquota zero.
+As alíquotas usadas são as de **referência** para a data das regras, não as da nota, para mostrar se a nota usou a alíquota certa. Elas podem ser alteradas no quadro *Regras usadas na conferência*. Com data anterior a 2 de fevereiro de 2027, o Imposto Seletivo é conferido com alíquota zero.
 
 | Situação | Significado |
 |---|---|
@@ -216,6 +232,12 @@ As alíquotas usadas são as de **referência** para a data da nota, não as da 
 | **Valor do Simples** | Emitente do Simples, de 2027 em diante, dentro do DAS. A CBS e o IBS do Simples não vão no grupo IBSCBS da nota, e sim no Evento de Tributação do Simples Nacional (tpEvento 412140, NT 2026.005). A tela mostra o que a calculadora oficial do Simples calcula para o evento, com a receita e a atividade do painel. Acima do sublimite (CRT 2), o IBS da nota é do regime regular e é conferido. |
 | **Não se aplica** | Emitente do Simples em 2026, ou MEI: não há CBS e IBS a conferir. Se a nota destacou, aparece *Diverge*. |
 
+O resultado traz também:
+
+- **Todos os tributos da nota**, antigos e novos, com a situação de cada um na data;
+- **Outros pontos da nota**: totais, valor líquido, ICMS, DIFAL, PIS/Cofins, IPI e cobrança. *Corrigir* é regra publicada; *Confirmar* depende do fiscal. Essas conferências são desta tela, não da calculadora oficial;
+- **Tributos antigos e novos, lado a lado**: a mesma venda pelas regras de 2026 e pelas da data. Se a nota não traz PIS/Cofins ou IPI de 2026, informe as alíquotas no quadro.
+
 **Baixar planilha (CSV)** gera a conferência numa planilha (separador `;`), e **Ver JSON** mostra exatamente o que foi enviado e recebido da calculadora oficial. É útil para homologar o cálculo de um sistema emissor: emita notas de teste, abra os XMLs aqui e veja onde o sistema diverge da calculadora oficial.
 
 ### Grupos específicos
@@ -224,7 +246,7 @@ Além da base e dos valores, a conferência compara os grupos específicos de ca
 
 ### Várias notas de uma vez
 
-**Conferir várias notas** recebe vários XMLs de uma vez, ou um arquivo `.zip` com eles (até 500 notas por lote; arquivos que não são `.xml` dentro do `.zip` são ignorados). Cada nota é conferida como acima, mas com a **própria** data, o **próprio** local e, de 2027 em diante, as alíquotas de referência da base oficial para aquela data e aquele local (o quadro *Alíquotas da conferência* não vale para o lote). Em notas do Simples, o CRT de cada nota decide o regime, e a receita dos últimos 12 meses e a atividade vêm do painel *Quem emite a nota*. O painel e os itens da tela não mudam.
+**Conferir várias notas** recebe vários XMLs de uma vez, ou um arquivo `.zip` com eles (até 500 notas por lote; arquivos que não são `.xml` dentro do `.zip` são ignorados). Cada nota é conferida como acima, mas com a data da coluna *Regras* (a de emissão, a não ser em simulações ou se você escolheu outra data), o **próprio** local e, de 2027 em diante, as alíquotas de referência da base oficial para aquela data e aquele local (as alíquotas digitadas no quadro *Regras usadas na conferência* não valem para o lote). Em notas do Simples, o CRT de cada nota decide o regime, e a receita dos últimos 12 meses e a atividade vêm do painel *Quem emite a nota*. O painel e os itens da tela não mudam.
 
 O resumo mostra quantas notas conferem, divergem ou têm item recusado pela calculadora oficial, e uma linha por arquivo com o número, a emissão, o emitente e os totais de CBS e IBS da nota e da calculadora oficial. A nota fica com a pior situação entre os seus itens. Um arquivo que não é NF-e ou NFC-e, ou uma nota repetida (mesma chave de acesso), aparece como *Não conferida*, com o motivo. **Ver itens** abre a nota no quadro de uma nota só, já com a conferência item por item.
 

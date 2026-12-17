@@ -17,7 +17,7 @@ COMO_INSTALAR = """
 
 | Sistema | Arquivo | Como |
 |---|---|---|
-| **Windows 10/11** | `CalculadoraRTC-{v}-instalador-windows.exe` | Dois cliques e *Avançar*. Não pede administrador. |
+| **Windows 10/11** | `CalculadoraRTC-{v}-instalador-windows.msi` | Dois cliques e *Avançar*. Pede administrador (instala em *Arquivos de Programas*, pelo Windows Installer). |
 | **Debian, Ubuntu e derivados** | `calculadora-rtc_{v}_all.deb` | Dois cliques no arquivo, ou `sudo apt install ./calculadora-rtc_{v}_all.deb` |
 | **Fedora** | `calculadora-rtc-{v}-1.noarch.rpm` | Dois cliques no arquivo, ou `sudo dnf install ./calculadora-rtc-{v}-1.noarch.rpm` |
 | **Qualquer sistema, sem instalar** | `calculadora-rtc-facil-{v}.zip` | Extraia e rode `iniciar.bat` (Windows) ou `bash iniciar.sh` (Linux) |

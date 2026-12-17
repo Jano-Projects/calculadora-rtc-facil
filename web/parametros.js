@@ -64,10 +64,40 @@ const PARAMETROS = /* PARAMETROS-INICIO */ {
       "RJ": 20, "RN": 20, "RO": 19.5, "RR": 20, "RS": 17, "SC": 17, "SE": 19, "SP": 18, "TO": 20
     },
     "padrao": 18,
+    "mudancas": [
+      { "uf": "MS", "valor": 19, "desde": "2027-03-11", "fonte": "Lei estadual 6.666, publicada em 11/12/2026, com efeitos após 90 dias" }
+    ],
+    "fcpGeral": { "RJ": 2, "AL": 1 },
     "fonte": "buscadorncm.com.br/icms",
     "conferido_em": "2026-11-16",
     "revisar_ate": "2027-01-31",
     "motivo": "os estados costumam mudar a alíquota modal na virada do ano"
+  },
+  "icmsBaseCbsIbs": {
+    "_sobre": "Estados cujo fisco já respondeu que CBS e IBS entram na base do ICMS de 2027 em diante (em 2026, ficam fora). Nos outros, a tela começa com 'fora' e a pessoa escolhe. O tema está na Justiça.",
+    "dentro": ["SP", "MG", "PR", "PE", "AL", "DF", "RS", "ES", "SC"],
+    "fonte": "SP: Respostas à Consulta 32.931/2025, 33.083/2026 e 40.123/2026; MG: Consulta 20/2026; PR: Consulta 48/2026; ES: Parecer Normativo 770/2026; DF: aviso no DODF de 02/03/2026; SC: Ofício GABS/SEF 596/2026; PE, AL e RS: levantamentos de escritórios (dmgsa.com.br e comitetributariobrasileiro.org, 10 e 11/2026). Há disputa judicial em SP, com liminares concedidas e depois suspensas pelo TJSP",
+    "conferido_em": "2026-12-17",
+    "revisar_ate": "2027-01-31",
+    "motivo": "confira se outros estados se manifestaram e se saiu lei ou decisão geral sobre CBS e IBS na base do ICMS"
+  },
+  "difal": {
+    "_sobre": "Base do DIFAL na venda interestadual a consumidor final não contribuinte (LC 190/2022): os estados da lista usam base dupla (ICMS do destino por dentro); os outros, base única. Em 'divergem', as duas fontes consultadas discordam, e a tela avisa.",
+    "baseDupla": ["BA", "GO", "MG", "MS", "PB", "PI", "PR", "TO"],
+    "divergem": ["BA", "CE", "DF", "GO", "MT", "PB", "SP"],
+    "fonte": "brasilnfe.com.br/conceitos-fiscais/difal (revisto em 12/2026), comparado com berga.app/ferramentas/calculadora-difal",
+    "conferido_em": "2026-12-17",
+    "revisar_ate": "2027-03-31",
+    "motivo": "confirme na legislação dos estados em que as fontes divergem e veja se algum mudou a base em 2027"
+  },
+  "ibsEstimativa": {
+    "_sobre": "Alíquota cheia (2033) estimada do IBS, estado + município, para 2029 em diante, até o Senado fixar a referência (LC 214/2025, arts. 361 a 365). parteEstadual é HIPÓTESE desta ferramenta, sem fonte oficial: só reparte o total entre estado e município, não muda a soma.",
+    "total": 18.7,
+    "parteEstadual": 0.85,
+    "fonte": "estimativa da Resolução CGIBS 14/2026; a do Ministério da Fazenda, de 2024, era 17,7%",
+    "conferido_em": "2026-12-17",
+    "revisar_ate": "2027-08-31",
+    "motivo": "veja se o Comitê Gestor ou o TCU publicaram estimativa nova, com a divisão entre estados e municípios"
   },
   "pisCofins": {
     "_sobre": "PIS/Cofins de hoje na aba Antes e depois (eles acabam em 2027).",

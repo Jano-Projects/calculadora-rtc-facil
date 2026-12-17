@@ -1,8 +1,55 @@
 # Mudanças
 
-## Não lançado
+## 2.0.0 — 2026-12-17
 
-- Teste com o motor oficial: os cenários de teste da Receita passam a ser calculados como NF-e (modelo 55). Os que a calculadora oficial não calcula para NF-e são pulados com o motivo, em vez de contar como falha: classificação não vinculada ao modelo 55, sem vigência na data do cenário ou ainda não implementada (por exemplo, a monofasia 620001). Nada muda na tela (por isso, sem versão nova).
+A calculadora passa a mostrar **todos os tributos**, antigos e novos, com as regras da data certa e do lugar certo: de estado para estado, de município para município, de 2026 a 2033.
+
+### Antigos e novos, lado a lado
+
+- **Comparar datas** e **Conferir NF-e** mostram o que sai, o que fica e o que entra, sobre o mesmo valor líquido: ICMS, DIFAL, ISS, PIS/Cofins e IPI de um lado, CBS, IBS e Imposto Seletivo do outro, com a soma de cada grupo. O CSV da comparação ganha essas colunas.
+- **Ver ano a ano (2026 a 2033)**, em *Comparar datas*: a mesma venda em cada ano da transição.
+
+### De onde sai e para onde vai
+
+- O painel do local passa a ter **origem e destino**, por estado e município, e diz de quem é cada tributo.
+- **ICMS**: alíquota geral do estado na data, ou interestadual de 4%, 7% ou 12%. **DIFAL** na venda a consumidor final, com base única ou dupla conforme o estado, e aviso quando ele é do comprador.
+- **ISS** do município de quem presta (ou da prestação, nas exceções da LC 116). **IBS** do estado e do município de destino.
+- **Alíquotas próprias**: o ISS de um município e o IBS de um estado ou município, de 2029 em diante, ficam guardados no navegador e voltam quando o local é escolhido.
+- **Leis estaduais já sancionadas** entram na data certa: o ICMS de MS passa de 17% para 19% em 11/03/2027 (Lei 6.666/2026).
+- Ao trocar de estado, a tela escolhe a capital, e não a primeira cidade do alfabeto.
+
+### Conferir NF-e
+
+- **Regras usadas na conferência.** Uma nota de teste pode ser emitida hoje com os parâmetros de 2027. A tela reconhece isso pelas alíquotas: em nota de **homologação**, confere pelo primeiro dia útil do ano das alíquotas (04/01/2027) e mostra ao lado o resultado pela emissão. Em nota de **produção**, a data nunca muda sozinha, só aparece um aviso. Dá para escolher outra data, que vale também para o lote.
+- **Todos os tributos da nota** num quadro só, com base, alíquota, valor e a situação de cada um na data: em teste, vigente, em transição ou extinto.
+- **Outros pontos da nota**: vItem, vNFTot, vNF, valor líquido (NT 2026.008), totais, PIS/Cofins e IPI fora de hora, conta do ICMS, alíquota interestadual, DIFAL ausente ou que não fecha, CBS e IBS na base do ICMS e valor cobrado. *Corrigir* é regra publicada; *Confirmar* depende do fiscal.
+- **Local do IBS** pela LC 214/2025, art. 11: o município declarado na nota, o endereço de entrega, a retirada no balcão ou o destinatário, nesta ordem.
+- **Colar XML**: aceita o texto copiado da tela do navegador, com os "-" que ele acrescenta, e recusa texto com grupos recolhidos.
+- **Lote**: colunas *Regras* e *Outros pontos*; um arquivo com várias notas (enviNFe) é separado.
+
+### O que muda nos seus resultados
+
+- **CBS e IBS na base do ICMS** de 2027 em diante: o padrão segue a posição conhecida do fisco do estado de origem (SP, MG, PR, PE, AL, DF, RS, ES e SC incluem; o tema está na Justiça). Antes, era sempre "fora". Dá para trocar em *Antes e depois*.
+- **IBS de 2029 em diante** vem preenchido com uma estimativa marcada: 18,7% de alíquota cheia (Resolução CGIBS 14/2026), em degraus de 10% ao ano. Antes, ficava em branco.
+- **RJ e AL**: o fundo de pobreza cobrado sobre quase tudo entra no padrão do ICMS.
+- Uma NF-e guardada no navegador por versão anterior não é reaberta: abra o XML de novo.
+
+### Correções
+
+- Itens vindos de NF-e eram calculados em *Calcular nota* e *Comparar datas* sobre o valor do produto **com** ICMS e PIS/Cofins. Agora a base é o valor sem eles, como na nota.
+- O PIS/Cofins zerado de uma nota com regras de 2027 era lido, em *Antes e depois*, como se fosse o de hoje. Agora vale o padrão do regime.
+- As notas da release ainda citavam o instalador `.exe`, e `SECURITY.md` dizia que o `--rede` era sem senha. O instalador é `.msi` desde a 1.9.2, e a rede pede código desde a 1.16.0.
+
+### Documentação e testes
+
+- README, guia de uso, perguntas frequentes, diferenças, tributos e bases, pontos de atenção e a aba *Ajuda* revistos, com telas novas.
+- Exemplos e notas de teste refeitos com empresas inventadas, CNPJs de dígito inválido e cidades genéricas.
+- Teste com o motor oficial: os cenários da Receita passam a ser calculados como NF-e (modelo 55), e os que a calculadora oficial não calcula para NF-e são pulados, com o motivo.
+- Por dentro: arquivos novos `web/tributos.js` e `web/locais.js`.
+
+### O que ainda não cobre
+
+ICMS por produto (benefícios, reduções e substituição tributária de cada estado), tabela nacional de ISS, Zona Franca de Manaus, importação e exportação. Veja o [ponto de atenção 20](https://github.com/Jano-Projects/calculadora-rtc-facil/blob/main/docs/pontos-de-atencao.md#20-estado-para-estado-e-município-para-município-o-que-a-tela-não-sabe).
 
 ## 1.18.0 — 2026-12-16
 

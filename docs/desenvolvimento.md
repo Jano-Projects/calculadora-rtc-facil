@@ -14,6 +14,8 @@ web/parametros.js                               parâmetros legais que a base of
 web/app.js                                      base da tela: estado salvo, chamadas, painel, operação, classificações
 web/itens.js                                    itens da nota, requisição, resposta e a aba Calcular nota
 web/comparar.js                                 abas Comparar datas e Antes e depois
+web/locais.js                                   origem e destino: ICMS interestadual, DIFAL, ISS e IBS do local, linha do tempo
+web/tributos.js                                 tributos antigos e novos lado a lado, regras da nota e conferência dos totais
 web/inicio.js                                   aba Consultar, arquivos e exportação, inicialização
 web/nfe.js                                      leitura do XML de NF-e/NFC-e e conferência
 web/exemplos/                                   nota fiscal de exemplo (fictícia)
@@ -23,6 +25,7 @@ dev/gerar_relacao_dev.py                        gera a relação NCM × classifi
 dev/teste_fumaca.sh                             sobe o painel com o motor simulado e faz chamadas reais
 dev/teste_tela.py                               usa as abas num navegador sem janela (Playwright)
 dev/baixar_xml_publicos.sh                      XMLs públicos com os grupos novos do IBS e da CBS, para o teste de tela
+dev/nota-simulada-2027.txt                      nota fictícia de homologação com regras de 2027, para o teste de tela
 dev/conferir_parametros.py                      avisa parâmetro legal vencido e texto com valor antigo
 .github/workflows/                              CI
 ```

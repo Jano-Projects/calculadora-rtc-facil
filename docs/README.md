@@ -29,3 +29,5 @@ Por onde começar, conforme o que você quer fazer.
 | Antes e depois | [antes-e-depois.png](imagens/antes-e-depois.png) |
 | Antes e depois, Simples Nacional | [simples-nacional.png](imagens/simples-nacional.png) |
 | Conferir NF-e | [conferir-nfe.png](imagens/conferir-nfe.png) |
+| Comparar datas, tributos antigos e novos | [comparar-datas.png](imagens/comparar-datas.png) |
+| Comparar datas, ano a ano | [ano-a-ano.png](imagens/ano-a-ano.png) |
