@@ -172,7 +172,10 @@ Mostra **todos os tributos** da mesma nota em duas datas, antigos e novos, sobre
 
 **Atenção ao interpretar**: o quadro mostra os tributos antigos e os novos. Os novos vêm da calculadora oficial; os antigos são estimados sobre o mesmo valor líquido. Em 2027 a CBS **substitui** o PIS e a Cofins: olhe a linha *Todos os tributos*, e não só a dos novos.
 
-**Pelo Aprendiz:** com o Aprendiz instalado, o botão *Perguntar ao Aprendiz* no topo abre o assistente ao lado. Peça, por exemplo, *qual a diferença de imposto entre hoje e 01/03/2027*: ele pergunta o produto, acha o NCM (mostra as opções se houver mais de um), monta a nota com um item de R$ 100,00 e compara as duas datas aqui. A nota anterior fica guardada, e o botão *Restaurar a nota anterior* a devolve. *Qual o ncm do café* procura o código na aba Consultar códigos.
+**Pelo Aprendiz:** com o Aprendiz instalado, o botão *Perguntar ao Aprendiz* no topo abre o assistente ao lado. Peça, por exemplo, *qual a diferença de imposto entre hoje e 01/03/2027*: ele pergunta o produto, acha o NCM (mostra as opções se houver mais de um), monta a nota com um item de R$ 100,00 e compara as duas datas aqui. A nota anterior fica guardada, e o botão *Restaurar a nota anterior* a devolve. *Qual o ncm do café* procura o código na aba Consultar códigos. Outros pedidos:
+- *compara o imposto da cerveja de SP para BA entre hoje e 01/03/2027, para consumidor final*: muda origem, destino e quem compra antes de comparar, e responde com os tributos antigos e os novos das duas datas. *Quem vende: indústria* (ou *comércio*) também vale.
+- *mostra o ano a ano do café*: a mesma venda de 2026 a 2033, com os anos de estimativa marcados.
+- *resume a conferência da nota*: a situação dos itens da NF-e aberta e os outros pontos a corrigir ou confirmar.
 
 ## Antes e depois
 

@@ -66,21 +66,81 @@ const Ponte = (() => {
   }
 
   /* ------------------------------------------------------------------ ações */
+  const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+    "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
+  // "quem compra", nos termos que a pessoa usa → valor do campo da tela
+  const CLIENTE = { "consumidor final": "final", consumidor: "final", "pessoa fisica": "final", empresa: "revenda",
+    revenda: "revenda", uso: "uso" };
+  const NOME_CLIENTE = { final: "consumidor final", revenda: "empresa, para revender", uso: "empresa, para uso ou consumo" };
+
+  /** Origem, destino e quem compra, quando o pedido diz (2.1). Muda o painel "De onde sai e para onde vai". */
+  async function aplicarOperacao(p) {
+    const uf = (v) => String(v || "").trim().toUpperCase();
+    const [ufO, ufD] = [uf(p.origem), uf(p.destino)];
+    for (const [campo, v] of [["origem", ufO], ["destino", ufD]]) {
+      if (v && !UFS.includes(v)) return { erro: falha(400, "parametro_invalido", `"${v}" não é a sigla de um estado.`, { campo }) };
+    }
+    const cliente = p.cliente ? CLIENTE[semAcento(p.cliente)] : null;
+    if (p.cliente && !cliente) return { erro: falha(400, "parametro_invalido", "Quem compra: consumidor final, empresa ou uso.", { campo: "cliente" }) };
+    const vendedor = p.quem_vende ? { industria: "industria", comercio: "comercio" }[semAcento(p.quem_vende)] : null;
+    if (p.quem_vende && !vendedor) return { erro: falha(400, "parametro_invalido", "Quem vende: indústria ou comércio.", { campo: "quem_vende" }) };
+    if (vendedor) { $("#ad-vendedor").value = vendedor; $("#ad-vendedor").dispatchEvent(new Event("change")); }
+    if (!ufO && !ufD && !cliente) return {};
+    // Só o destino: a origem continua a da tela (a empresa de quem usa). Só a origem: o destino continua.
+    const origemAntes = operacaoDaTela().ufO;
+    if (ufD && ufD !== $("#op-uf").value) { $("#op-uf").value = ufD; await carregarMunicipios(ufD); }
+    const origem = ufO || origemAntes;
+    await definirOrigem(origem === $("#op-uf").value ? "" : origem);
+    if (cliente) $("#op-cliente").value = cliente;
+    await aoMudarOperacao(true);
+    return {};
+  }
+
+  /** "De SP para BA, consumidor final" ou "em São Paulo/SP": o local que a tela está usando. */
+  function localDaTela() {
+    const op = operacaoDaTela();
+    const onde = op.ufO !== op.ufD ? `de ${op.ufO} para ${op.ufD}` : `dentro de ${op.ufD}`;
+    return `${onde}, quem vende: ${vendeComercio() ? "comércio" : "indústria"}, quem compra: ${NOME_CLIENTE[op.cliente] || op.cliente}`;
+  }
+
+  /** Troca a nota pelo produto do pedido (guardando a anterior), com valor de R$ 100,00. */
+  async function notaDoProduto(item, data) {
+    const { ncm, erro } = await resolverItem(item, data);
+    if (erro) return { erro };
+    const sugeridas = classificacoesDoNcm(ncm.codigo, data);
+    const cClassTrib = sugeridas.length ? sugeridas[0].codigo : "000001";
+    if (estado.itens.length) Ponte.notaGuardada = estado.itens.map((i) => ({ ...i }));
+    estado.itens = [novoItem({ descricao: ncm.desc.slice(0, 80), tipo: "ncm", codigo: ncm.codigo, cClassTrib, valor: 100, quantidade: 1 })];
+    renderizarItens();
+    const outras = sugeridas.length > 1 ? `\nUsei a classificação ${cClassTrib}; há ${sugeridas.length - 1} outra(s) possível(is) para este NCM. Confira na aba Calcular nota.` : "";
+    return { ncm, cClassTrib, outras };
+  }
+
+  /** Antigos e novos de uma data, numa linha: "ICMS R$ 18,00, PIS/Cofins R$ 9,25 → CBS R$ 10,40...". */
+  function linhaTodos(t) {
+    const partes = (lista) => lista.filter(([, v]) => v > 0.004).map(([n, v]) => `${n} ${brl(v)}`).join(", ");
+    const antigos = partes([["ICMS", t.icms], ["DIFAL", t.difal], ["ICMS-ST", t.st], ["ISS", t.iss], ["PIS/Cofins", t.pc], ["IPI", t.ipi]]);
+    const novos = partes([["CBS", t.cbs], ["IBS", t.ibs], ["IS", t.is]]);
+    if (!antigos && !novos) return "nenhum tributo sobre o consumo (R$ 0,00)";
+    return `**${brl(t.total)}** em todos os tributos`
+      + (antigos ? ` (antigos: ${antigos}` : " (")
+      + (novos ? `${antigos ? "; " : ""}novos${t.teste ? ", de teste" : ""}: ${novos}` : "") + ")";
+  }
+
+  const tributosDe = (t) => ({ total: t.total, antigos: t.antigos, novos: t.novos, icms: t.icms, difal: t.difal, iss: t.iss,
+    pis_cofins: t.pc, ipi: t.ipi, icms_st: t.st, cbs: t.cbs, ibs: t.ibs, is: t.is, teste: !!t.teste, simples: !!t.simples });
+
   async function compararTributacao(p) {
     const { item, data_1: d1, data_2: d2 } = p;
     if (!item) return falha(400, "parametro_ausente", "Falta o produto.", { campo: "item" });
     for (const [campo, d] of [["data_1", d1], ["data_2", d2]]) {
       if (!DATA.test(String(d || ""))) return falha(400, "parametro_invalido", "Data inválida.", { campo });
     }
-    const { ncm, erro } = await resolverItem(item, d2);
-    if (erro) return erro;
-
-    const sugeridas = classificacoesDoNcm(ncm.codigo, d2);
-    const cClassTrib = sugeridas.length ? sugeridas[0].codigo : "000001";
-    // A nota atual fica guardada: um clique em "Restaurar" a devolve.
-    if (estado.itens.length) Ponte.notaGuardada = estado.itens.map((i) => ({ ...i }));
-    estado.itens = [novoItem({ descricao: ncm.desc.slice(0, 80), tipo: "ncm", codigo: ncm.codigo, cClassTrib, valor: 100, quantidade: 1 })];
-    renderizarItens();
+    const local = await aplicarOperacao(p);
+    if (local.erro) return local.erro;
+    const nota = await notaDoProduto(item, d2);
+    if (nota.erro) return nota.erro;
+    const { ncm, cClassTrib, outras } = nota;
     $("#cmp-a").value = d1;
     $("#cmp-b").value = d2;
     estado.ultimaComparacao = null;
@@ -94,16 +154,71 @@ const Ponte = (() => {
     destacar("#cmp-resultado");
     oferecerRestaurar();
     const t = (x) => x.tot;
-    const dif = t(r.rb).tributos - t(r.ra).tributos;
-    const linha = (d, x) => `${fmtData(d)}: ${brl(t(x).tributos)} (CBS ${brl(t(x).cbs)}, IBS ${brl(t(x).ibs)}${t(x).is ? `, IS ${brl(t(x).is)}` : ""})`;
-    const outras = sugeridas.length > 1 ? `\nUsei a classificação ${cClassTrib}; há ${sugeridas.length - 1} outra(s) possível(is) para este NCM. Confira na aba Calcular nota.` : "";
+    // destacado na nota: CBS e IBS (de teste ou não) e o IS, quando é desta venda (no comércio ele vem no custo)
+    const destacado = (x) => arred2(x.cbs + x.ibs + x.is);
+    const dif = arred2(destacado(r.tb) - destacado(r.ta));
+    const difTodos = r.tb.total - r.ta.total;
+    const linha = (d, x) => `${fmtData(d)}: ${linhaTodos(x)}`;
     return ok(
-      `${ncm.desc} (NCM ${fmtNcm(ncm.codigo)}), item de R$ 100,00:\n`
-      + `- ${linha(d1, r.ra)}\n- ${linha(d2, r.rb)}\n`
-      + `Diferença: ${dif > 0 ? "+" : ""}${brl(dif)} nos tributos novos.${outras}\n`
-      + "O detalhe está na aba Comparar datas.",
-      { ncm: ncm.codigo, cClassTrib, data_1: d1, data_2: d2, tributos_1: t(r.ra).tributos, tributos_2: t(r.rb).tributos, diferenca: dif },
+      `${ncm.desc} (NCM ${fmtNcm(ncm.codigo)}), valor líquido de R$ 100,00, ${localDaTela()}:\n`
+      + `- ${linha(d1, r.ta)}\n- ${linha(d2, r.tb)}\n`
+      + `Diferença em todos os tributos: **${difTodos > 0 ? "+" : ""}${brl(difTodos)}**`
+      + ` (só no que a nota destaca de CBS, IBS e IS: ${dif > 0 ? "+" : ""}${brl(dif)}).${outras}\n`
+      + (r.ta.antes || r.tb.antes ? "No comércio, o monofásico, o ICMS-ST e o Imposto Seletivo deste produto já vieram pagos pela indústria e não aparecem nesta venda; para vê-los, diga *quem vende: indústria* ou use a aba Antes e depois.\n" : "")
+      + "Os tributos novos vêm da calculadora oficial; os antigos são estimados pela tela. O detalhe está na aba Comparar datas.",
+      { ncm: ncm.codigo, cClassTrib, data_1: d1, data_2: d2, local: localDaTela(), tributos_1: t(r.ra).tributos, tributos_2: t(r.rb).tributos,
+        diferenca: dif, todos_1: tributosDe(r.ta), todos_2: tributosDe(r.tb), diferenca_todos: difTodos },
     );
+  }
+
+  /** Ano a ano, de 2026 a 2033 (2.1): o produto do pedido, ou a nota da tela. */
+  async function verAnoAAno(p) {
+    const local = await aplicarOperacao(p);
+    if (local.erro) return local.erro;
+    let titulo = `A nota da tela (${estado.itens.length} ${estado.itens.length === 1 ? "item" : "itens"})`, outras = "";
+    if (p.item) {
+      const nota = await notaDoProduto(p.item, "2027-07-01");
+      if (nota.erro) return nota.erro;
+      titulo = `${nota.ncm.desc} (NCM ${fmtNcm(nota.ncm.codigo)}), valor líquido de R$ 100,00`;
+      outras = nota.outras;
+    }
+    if (!estado.itens.length) return falha(400, "falha_execucao", "A nota está vazia. Diga o produto: *ano a ano do café de SP para BA*.");
+    estado.linhaDoTempo = null;
+    trocarAba("comparar");
+    await calcularLinhaDoTempo();
+    const anos = estado.linhaDoTempo;
+    if (!anos) return falha(400, "falha_execucao", $("#cmp-status").textContent || "O ano a ano não terminou.");
+    destacar("#linha-tempo");
+    oferecerRestaurar();
+    const linhas = anos.map((t) => `- ${t.ano}${t.estimado ? " (estimativa)" : ""}: ${linhaTodos(t)}`).join("\n");
+    const embutidos = anos.some((t) => t.antes) ? "\nNo comércio, o monofásico, o ICMS-ST e o Imposto Seletivo deste produto já vieram pagos pela indústria e não aparecem nesta venda." : "";
+    return ok(`${titulo}, ${localDaTela()}, em 1º de julho de cada ano:\n${linhas}${outras}${embutidos}\n`
+      + "A CBS de 2028 em diante e o IBS de 2029 em diante ainda não foram fixados: os anos marcados servem para ver a direção, não para formar preço.",
+    { local: localDaTela(), anos: anos.map((t) => ({ ano: t.ano, estimado: !!t.estimado, ...tributosDe(t) })) });
+  }
+
+  /** O que a conferência da NF-e aberta encontrou (2.1). Só lê, não muda nada. */
+  async function resumirConferencia() {
+    const n = estado.nfe, c = estado.nfeConferencia;
+    if (!n) return ok("Não há NF-e aberta. Abra o XML na aba Conferir NF-e (ou use **Colar XML**) e peça de novo.", { aberta: false });
+    trocarAba("nfe");
+    if (!c) return ok("A NF-e está aberta, mas ainda não foi conferida: clique em **Conferir com a calculadora oficial** na aba Conferir NF-e.", { aberta: true, conferida: false });
+    const conta = {};
+    for (const l of c.linhas || []) conta[l.situacao] = (conta[l.situacao] || 0) + 1;
+    const R = regrasDaNota(n);
+    const nomes = { confere: "conferem", diverge: "divergem", erro: "com erro", "sem-destaque": "sem destaque", evento: "valor do Simples", "nao-se-aplica": "não se aplicam" };
+    const placar = Object.entries(conta).map(([k, v]) => `${v} ${nomes[k] || k}`).join(", ");
+    const problemas = (c.linhas || []).filter((l) => l.situacao === "diverge" || l.situacao === "erro").slice(0, 6)
+      .map((l) => `- Item ${l.k}: ${l.erros.length ? l.erros[0] : l.div.join("; ")}`);
+    const pontos = (c.pontos || []).filter((x) => x.nivel !== "info").slice(0, 6)
+      .map((x) => `- ${x.nivel === "corrigir" ? "Corrigir" : "Confirmar"}: ${x.titulo}`);
+    destacar("#nfe-resultado");
+    return ok(`Conferência pelas regras de ${fmtData(R.data)}${R.simulada ? ` (simulação; a nota foi emitida em ${fmtData(R.emissao)})` : ""}: ${placar}.`
+      + (problemas.length ? `\n${problemas.join("\n")}` : "")
+      + (pontos.length ? `\n\nOutros pontos da nota:\n${pontos.join("\n")}` : "\n\nNenhum outro ponto a corrigir ou confirmar.")
+      + "\n*Diverge* é um sinal para investigar: veja o valor oficial e o **Ver JSON** antes de concluir quem está errado.",
+    { aberta: true, conferida: true, data_regras: R.data, simulada: !!R.simulada, situacoes: conta,
+      pontos: (c.pontos || []).map((x) => ({ nivel: x.nivel, titulo: x.titulo })) });
   }
 
   async function consultarNcm(p) {
@@ -214,7 +329,8 @@ const Ponte = (() => {
   }
 
   const ACOES = { comparar_tributacao: compararTributacao, consultar_ncm: consultarNcm, resumir_nota: resumirNota,
-    calcular_item: calcularItem, adicionar_item: adicionarItem, calcular_nota: calcularNotaDaTela };
+    calcular_item: calcularItem, adicionar_item: adicionarItem, calcular_nota: calcularNotaDaTela,
+    ver_ano_a_ano: verAnoAAno, resumir_conferencia: resumirConferencia };
 
   async function executar(textoPedido) {
     let pedido;

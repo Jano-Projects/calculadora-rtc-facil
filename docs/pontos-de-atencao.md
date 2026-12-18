@@ -122,13 +122,13 @@ A regra de base de cada tributo está em [tributos e bases](tributos-e-bases.md)
 
 ## 15. A CBS e o IBS podem entrar na base do ICMS a partir de 2027
 
-**O que pode enganar.** A lei não diz expressamente se, de 2027 a 2032, a CBS e o IBS entram na base de cálculo do ICMS e do ISS. Em 2026 não entram (resposta da Sefaz-SP). O padrão da ferramenta supõe que continue assim. Se os estados incluírem, o ICMS fica maior do que o mostrado.
+**O que pode enganar.** A lei não diz expressamente se, de 2027 a 2032, a CBS e o IBS entram na base de cálculo do ICMS. Em 2026 não entram (resposta da Sefaz-SP). De 2027 em diante, os fiscos de SP, MG, PR, PE, AL, DF, RS, ES e SC já disseram que entram, e o padrão da tela segue o **estado de origem**: nesses estados, o ICMS de 2027 já sai maior; nos outros, sem posição conhecida, a CBS e o IBS ficam fora da base. O tema está na Justiça (em SP houve liminares contra, depois suspensas pelo TJSP), e um estado pode mudar de posição. O ISS não é afetado por essa escolha.
 
-**O que fazer.** Na aba *Antes e depois*, compare as duas opções de "ICMS de 2027 em diante" para ver o tamanho do efeito, e acompanhe a posição do seu estado.
+**O que fazer.** Na aba *Antes e depois*, compare as duas opções de "ICMS de 2027 em diante" para ver o tamanho do efeito, e acompanhe a posição do seu estado. Na conferência de uma nota de 2027 em diante, vale o que a própria nota fez, e a tela aponta isso em *Outros pontos da nota*.
 
 ## 16. O total não é a carga tributária completa do produto
 
-**O que pode enganar.** Mesmo na aba *Antes e depois*, o total inclui só os **tributos sobre o consumo**, destacados na venda ou embutidos no custo. Não entram os tributos sobre a renda e a folha das empresas da cadeia (IRPJ, CSLL, INSS patronal), os resíduos de etapas sem crédito, o DIFAL nem os tributos de importação. Por isso o valor fica abaixo dos "tributos aproximados" impressos nos cupons fiscais.
+**O que pode enganar.** Mesmo na aba *Antes e depois*, o total inclui só os **tributos sobre o consumo**, destacados na venda ou embutidos no custo. Não entram os tributos sobre a renda e a folha das empresas da cadeia (IRPJ, CSLL, INSS patronal), os resíduos de etapas sem crédito, o DIFAL pago pelo comprador (na compra para uso, consumo ou ativo; a tela só avisa) nem os tributos de importação. O DIFAL pago por quem vende, na venda a consumidor final de outro estado, entra. Por isso o valor fica abaixo dos "tributos aproximados" impressos nos cupons fiscais.
 
 **O que fazer.** Use a ferramenta para entender a **troca de tributos sobre o consumo** na reforma, e não como medida da carga total.
 

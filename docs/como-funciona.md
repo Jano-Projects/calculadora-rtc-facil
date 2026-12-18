@@ -135,8 +135,9 @@ As dependências do Maven ficam no cache padrão do usuário (`~/.m2`). Para "ze
 
 A calculadora segue o contrato da [Ponte Jano](https://github.com/Jano-Projects/aprendiz-dev/blob/main/docs/referencia/ponte.md), que deixa o Aprendiz comandá-la:
 
-- **Ao abrir**, o painel grava o manifesto `calculadora-rtc.json` (ações `comparar_tributacao` e `consultar_ncm`) em `~/.local/share/jano/ferramentas/` (Windows: `%LOCALAPPDATA%\Jano\ferramentas\`) e abre um canal só em `127.0.0.1`, numa porta escolhida pelo sistema, com um token novo. Porta e token ficam num arquivo privado (`~/.local/state/jano/ponte/`, permissão 600), apagado ao fechar.
+- **Ao abrir**, o painel grava o manifesto `calculadora-rtc.json` (ações `comparar_tributacao`, `ver_ano_a_ano`, `calcular_item`, `adicionar_item`, `calcular_nota`, `resumir_nota`, `resumir_conferencia` e `consultar_ncm`) em `~/.local/share/jano/ferramentas/` (Windows: `%LOCALAPPDATA%\Jano\ferramentas\`) e abre um canal só em `127.0.0.1`, numa porta escolhida pelo sistema, com um token novo. Porta e token ficam num arquivo privado (`~/.local/state/jano/ponte/`, permissão 600), apagado ao fechar.
 - **Quem executa é a tela** (`web/ponte.js`): o painel Java só repassa o pedido por `/painel/ponte/proximo` e devolve ao Aprendiz o que a tela responder. Assim o Aprendiz faz o que uma pessoa faria (preenche, troca de aba, calcula) e o resultado aparece na tela, destacado. Sem nenhuma aba aberta, o painel abre a tela no navegador e espera até 20 s.
+- **Antigos e novos na resposta** (2.1): a comparação e o ano a ano devolvem ao Aprendiz os tributos antigos e os novos, além do texto, para ele responder com os números da tela. Origem, destino, quem compra e quem vende vão como parâmetros opcionais (`uf` e `escolha`); sem eles, vale o que está na tela.
 - **Segurança**: o canal do Aprendiz exige o token; as rotas `/painel/ponte/*` recusam qualquer acesso que não venha da própria máquina, mesmo com `--rede`.
 - O painel não lê o pedido: a tela valida tudo. O JSON que o Java precisa ler (o `aprendiz.json`, para o botão) é lido sem bibliotecas.
 

@@ -1,5 +1,21 @@
 # Mudanças
 
+## 2.1.0 — 2026-12-18
+
+O Aprendiz passa a receber da calculadora os números da tela, e não só um resumo.
+
+### Ponte Jano (Aprendiz)
+
+- **Comparar datas pelo Aprendiz** responde com os **tributos antigos e os novos** das duas datas (ICMS, DIFAL, ISS, PIS/Cofins, IPI, CBS, IBS e Imposto Seletivo) e a diferença em todos eles. O pedido pode dizer **origem, destino, quem compra e quem vende**: *compara a cerveja de SP para BA entre hoje e 01/03/2027, para consumidor final*.
+- **Ver ano a ano** pelo Aprendiz: *mostra o ano a ano do café*, de 2026 a 2033, com os anos de estimativa marcados.
+- Origem, destino e quem compra pela frase precisam do **Aprendiz 2.25**; as versões anteriores continuam funcionando, com o local que está na tela.
+- **Resumo da conferência** pelo Aprendiz: *resume a conferência da nota* diz quantos itens conferem e divergem, o motivo de cada divergência e os outros pontos a corrigir ou confirmar.
+
+### Corrigido
+
+- *Comparar datas* e *Ver ano a ano* com **Quem vende: comércio** somavam o Imposto Seletivo na venda do comércio. O Seletivo é cobrado uma vez só, na indústria, e chega embutido no custo, como o monofásico e o ICMS-ST: agora não aparece como destacado na venda do comércio.
+- Pontos de atenção 15 e 16 e a ajuda de *Antes e depois* contradiziam a 2.0: CBS e IBS na base do ICMS seguem a posição do estado de origem (e não ficam sempre fora), e o DIFAL pago por quem vende entra no total (só o do comprador fica fora).
+
 ## 2.0.0 — 2026-12-17
 
 A calculadora passa a mostrar **todos os tributos**, antigos e novos, com as regras da data certa e do lugar certo: de estado para estado, de município para município, de 2026 a 2033.

@@ -40,7 +40,7 @@ public class CalculadoraRTC {
     // Segunda calculadora oficial: CBS e IBS de quem é do Simples Nacional (dentro do DAS). Usa o mesmo banco de
     // dados da calculadora do regime regular, por isso sobe na pasta do motor do regime regular em uso.
     static final String REPO_SIMPLES_PADRAO = "https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional";
-    static final String VERSAO_PAINEL = "2.0.0";
+    static final String VERSAO_PAINEL = "2.1.0";
 
     // Pastas: base = onde estão app/ e web/; dados = o que é baixado e gerado (motores, fontes, logs, JDK).
     // Na versão portátil (ZIP ou git clone), dados fica dentro da própria pasta (base/dados). Na versão
@@ -1651,13 +1651,18 @@ public class CalculadoraRTC {
                           "parametros": {
                             "item": {"tipo": "texto", "obrigatorio": true, "descricao": "Produto (nome ou NCM)"},
                             "data_1": {"tipo": "data", "obrigatorio": true, "descricao": "Primeira data"},
-                            "data_2": {"tipo": "data", "obrigatorio": true, "descricao": "Segunda data"}
+                            "data_2": {"tipo": "data", "obrigatorio": true, "descricao": "Segunda data"},
+                            "origem": {"tipo": "uf", "lado": "origem", "obrigatorio": false, "descricao": "Estado de quem vende"},
+                            "destino": {"tipo": "uf", "lado": "destino", "obrigatorio": false, "descricao": "Estado de quem compra"},
+                            "cliente": {"tipo": "escolha", "opcoes": ["consumidor final", "pessoa física", "empresa", "uso"], "obrigatorio": false, "descricao": "Quem compra"},
+                            "quem_vende": {"tipo": "escolha", "opcoes": ["indústria", "comércio"], "obrigatorio": false, "descricao": "Quem vende"}
                           },
                           "exemplos": [
                             "qual a diferença de imposto entre hoje e 01/03/2027",
                             "compara o imposto do produto de hoje com o de 01/01/2027",
                             "quanto muda o tributo entre 01/01/2026 e 01/01/2027",
-                            "diferença de imposto do item hoje e em 01/07/2027"
+                            "diferença de imposto do item hoje e em 01/07/2027",
+                            "compara o imposto do produto de SP para BA entre hoje e 01/03/2027"
                           ],
                           "palavras": ["imposto", "impostos", "tributo", "tributos", "tributação", "cbs", "ibs", "compara", "comparar", "carga"],
                           "confirmar": false
@@ -1698,6 +1703,28 @@ public class CalculadoraRTC {
                           "parametros": {},
                           "exemplos": ["resume a nota", "o que tem na nota", "quais itens estão na nota", "mostra o resumo da nota"],
                           "palavras": ["nota", "resumo", "resume", "itens"],
+                          "confirmar": false
+                        },
+                        {
+                          "nome": "ver_ano_a_ano",
+                          "descricao": "Mostra os tributos antigos e novos de um produto (ou da nota da tela) em cada ano, de 2026 a 2033.",
+                          "parametros": {
+                            "item": {"tipo": "texto", "obrigatorio": false, "descricao": "Produto (nome ou NCM); sem ele, a nota da tela"},
+                            "origem": {"tipo": "uf", "lado": "origem", "obrigatorio": false, "descricao": "Estado de quem vende"},
+                            "destino": {"tipo": "uf", "lado": "destino", "obrigatorio": false, "descricao": "Estado de quem compra"},
+                            "cliente": {"tipo": "escolha", "opcoes": ["consumidor final", "pessoa física", "empresa", "uso"], "obrigatorio": false, "descricao": "Quem compra"},
+                            "quem_vende": {"tipo": "escolha", "opcoes": ["indústria", "comércio"], "obrigatorio": false, "descricao": "Quem vende"}
+                          },
+                          "exemplos": ["mostra o ano a ano do produto", "mostra o ano a ano da nota", "ano a ano de 2026 a 2033", "mostra o imposto do item ano a ano"],
+                          "palavras": ["ano a ano"],
+                          "confirmar": false
+                        },
+                        {
+                          "nome": "resumir_conferencia",
+                          "descricao": "Resume a conferência da NF-e aberta: situação dos itens e outros pontos da nota.",
+                          "parametros": {},
+                          "exemplos": ["resume a conferência da nota", "mostra o resultado da conferência", "resume o resultado da conferência da nf-e", "lista os itens que divergiram na conferência"],
+                          "palavras": ["resume", "resumo", "resultado", "lista", "mostra"],
                           "confirmar": false
                         },
                         {

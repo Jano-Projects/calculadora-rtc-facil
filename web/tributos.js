@@ -99,8 +99,12 @@ async function somarTributos(data, resultado, dentro = $("#ad-icms-base").value 
   const t = { data, L: 0, pc: 0, ipi: 0, icms: 0, difal: 0, iss: 0, st: 0, cbs: 0, ibs: 0, is: 0, preco: 0, difalComprador: 0, itens: [], antes: false };
   for (const r of resultado.itens) {
     if (r.erros.length) { t.itens.push(null); continue; }
-    const a = await aliquotasAntigasDoItem(estado.itens[r.numero - 1] || {}, data);
+    const it = estado.itens[r.numero - 1] || {};
+    const a = await aliquotasAntigasDoItem(it, data);
     const x = tributosDaVenda(r.valor, a, data, r, dentro);
+    // 2.1: no comércio, o Imposto Seletivo foi pago pela indústria (uma vez só) e chega embutido no custo, como o
+    // monofásico e o ICMS-ST: não é destacado nesta venda.
+    if (x.is > 0 && vendeComercio() && it.tipo !== "nbs" && it.liq === undefined) { x.isEmbutido = x.is; x.is = 0; a.antes = true; }
     for (const k of ["L", "pc", "ipi", "icms", "difal", "iss", "st", "cbs", "ibs", "is", "preco", "difalComprador"]) t[k] += x[k];
     if (a.antes) t.antes = true;
     t.itens.push({ numero: r.numero, ...x });
@@ -178,7 +182,7 @@ function quadroTributos(a, b) {
         anoDe(b.data) >= ANO_ALIQ_OBRIGATORIA || anoDe(a.data) >= ANO_ALIQ_OBRIGATORIA ? ` De 2027 em diante, CBS e IBS <strong>${b.dentro ? "dentro" : "fora"}</strong> da base do ICMS (${b.dentro ? "entendimento de vários fiscos estaduais, em disputa na Justiça" : "confira a posição do seu estado"}).` : ""}${
         a.difalComprador || b.difalComprador ? ` Fora da nota, o comprador recolhe o DIFAL ao estado dele: cerca de ${brl(a.difalComprador)} em ${fmtData(a.data)} e ${brl(b.difalComprador)} em ${fmtData(b.data)}.` : ""}${
         a.teste ? " A CBS e o IBS de teste de 2026 aparecem, mas não somam: são compensados com PIS/Cofins." : ""}${
-        a.antes ? " Monofásico e ICMS-ST pagos antes pela indústria não aparecem nesta venda: veja-os em <em>Antes e depois</em>." : ""}`}</p>
+        a.antes || b.antes ? " Monofásico, ICMS-ST e Imposto Seletivo pagos antes pela indústria não aparecem nesta venda do comércio: veja-os em <em>Antes e depois</em>." : ""}`}</p>
   </section>`;
 }
 

@@ -61,6 +61,33 @@ def conferir(cond, msg):
         falhas.append(msg)
 
 
+def ponte_canal():
+    """Porta e token da Ponte desta calculadora (o arquivo que o Aprendiz lê), ou None."""
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA", "")
+    arq = os.path.join(base, "jano" if os.name != "nt" else "Jano", "ponte", "calculadora-rtc.json")
+    try:
+        return json.load(open(arq, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def ponte(canal, acao, parametros):
+    """Pede uma ação como o Aprendiz pediria (POST /ponte/acao com o token) e devolve o JSON da resposta."""
+    import urllib.request, urllib.error
+    pedido = urllib.request.Request(f"http://127.0.0.1:{canal['porta']}/ponte/acao", method="POST",
+                                    data=json.dumps({"id_pedido": "t", "acao": acao, "parametros": parametros}).encode(),
+                                    headers={"Authorization": "Bearer " + canal["token"], "Content-Type": "application/json"})
+    abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+    try:
+        with abrir(pedido, timeout=90) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        corpo = json.load(e)
+        return {"ok": False, "erro": corpo.get("erro", corpo)}
+
+
 def status(pg, sel):
     """Texto da linha de status de uma aba (vazia ou "Pronto." quando deu certo)."""
     return pg.inner_text(sel).strip()
@@ -418,6 +445,34 @@ with sync_playwright() as p:
     pg.click("#btn-conferir"); pg.wait_for_function("!document.querySelector('#btn-conferir').disabled", timeout=60_000)
     sit = pg.evaluate("(estado.nfeConferencia?.linhas || []).map(l => [l.situacao, l.of.vCBS])")
     conferir(sit and all(s == "evento" and v > 0 for s, v in sit), f"valores do Simples calculados para o evento: {sit}")
+
+    print("Ponte Jano: ações da 2.1 pelo canal do Aprendiz")
+    canal = ponte_canal()
+    if not canal:
+        print("  (pulado: não achei o arquivo da Ponte desta calculadora)")
+    else:
+        r = ponte(canal, "resumir_conferencia", {})
+        conferir(r.get("ok") and "Conferência pelas regras" in r["mensagem"], f"resumo da conferência aberta: {r.get('mensagem', r)[:120]!r}")
+        pg.evaluate("() => { const s = document.querySelector('#em-regime'); s.value = 'real'; s.dispatchEvent(new Event('change')); }")
+        pg.wait_for_timeout(800)
+        r = ponte(canal, "comparar_tributacao", {"item": "22030000", "data_1": "2026-07-01", "data_2": "2027-07-01",
+                                                  "origem": "SP", "destino": "BA", "cliente": "consumidor final",
+                                                  "quem_vende": "indústria"})
+        res = r.get("resultado", {})
+        conferir(r.get("ok") and res.get("local", "").startswith("de SP para BA"), f"comparação com origem e destino: {res.get('local')!r}")
+        conferir(res and res["todos_2"]["difal"] > 0 and res["todos_2"]["is"] > 0 and res["todos_1"]["pis_cofins"] > 0,
+                 f"antigos e novos na resposta: {res and (res['todos_1'], res['todos_2'])}")
+        r = ponte(canal, "comparar_tributacao", {"item": "22030000", "data_1": "2026-07-01", "data_2": "2027-07-01",
+                                                  "quem_vende": "comércio"})
+        res = r.get("resultado", {})
+        conferir(r.get("ok") and res["todos_2"]["is"] == 0 and "Imposto Seletivo deste produto" in r["mensagem"],
+                 f"no comércio, o IS vem no custo: {res and res['todos_2']}")
+        r = ponte(canal, "ver_ano_a_ano", {"item": "22030000", "destino": "SP", "origem": "SP"})
+        anos = r.get("resultado", {}).get("anos", [])
+        conferir(r.get("ok") and [a["ano"] for a in anos] == list(range(2026, 2034)) and anos[-1]["icms"] == 0
+                 and any(a["estimado"] for a in anos), f"ano a ano: {[(a['ano'], a['total'], a['estimado']) for a in anos]}")
+        r = ponte(canal, "comparar_tributacao", {"item": "22030000", "data_1": "2026-07-01", "data_2": "2027-07-01", "origem": "XX"})
+        conferir(not r.get("ok") and r.get("erro", {}).get("campo") == "origem", f"estado inválido recusado: {r.get('erro')}")
 
     conferir(not erros_js, f"sem erros de JavaScript: {erros_js}")
     nav.close()
