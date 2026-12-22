@@ -328,9 +328,136 @@ const Ponte = (() => {
       + "\nPara calcular, peça: calcula a nota.", { itens: estado.itens.length, ncm: ncm.codigo });
   }
 
+  /* ------------------------------------------------------------------ consultas (2.2): só leem, não mudam nada */
+  const LISTA_NO_CHAT = 15;
+  const NADA_NA_NOTA = "A nota da tela está vazia. Adicione itens na aba Calcular nota, ou peça *adiciona o café na nota com valor 25,90*.";
+  const dois = (n) => String(n).padStart(2, "0");
+  const resto = (lista) => (lista.length > LISTA_NO_CHAT ? `\n- … e mais ${lista.length - LISTA_NO_CHAT}` : "");
+
+  /** O item pedido pelo número ("item 2"), ou todos. Devolve { escolhidos: [índices] } ou { erro }. */
+  function escolherItens(p) {
+    const total = estado.itens.length;
+    if (p.item === undefined || p.item === null || p.item === "") return { escolhidos: estado.itens.map((_, k) => k) };
+    const n = Number(p.item);
+    if (!Number.isInteger(n) || n < 1 || n > total) {
+      return { erro: falha(400, "parametro_invalido", `A nota tem ${total} ${total === 1 ? "item" : "itens"}: não há item ${p.item}.`, { campo: "item" }) };
+    }
+    return { escolhidos: [n - 1] };
+  }
+
+  /** A nota da tela ainda é a que foi calculada? (mesma data e os mesmos códigos, classificações e valores) */
+  function calculoEmDia(c) {
+    const it = c.resultado.itens;
+    return c.data === dataOp() && it.length === estado.itens.length && it.every((r) => {
+      const i = estado.itens[r.numero - 1];
+      return i && i.codigo === r.codigo && i.cClassTrib === r.cClassTrib && Math.abs((num(i.valor) || 0) - r.valor) < 0.005;
+    });
+  }
+
+  /** O resultado do último cálculo: tributos por item, total e erros. Não calcula de novo. */
+  async function mostrarResultado(p) {
+    if (!estado.itens.length) return ok(NADA_NA_NOTA, { itens: 0 });
+    const c = estado.ultimoCalculo;
+    if (!c?.resultado?.tot) return ok("A nota ainda não foi calculada. Peça *calcula a nota* ou clique em **Calcular** na aba Calcular nota.", { calculado: false });
+    const { escolhidos, erro } = escolherItens(p);
+    if (erro) return erro;
+    const r = c.resultado, t = r.tot, emDia = calculoEmDia(c);
+    const itens = r.itens.filter((i) => p.item ? i.numero === escolhidos[0] + 1 : true);
+    const linha = (i) => `- ${dois(i.numero)} ${i.descricao || i.codigo}: ` + (i.erros.length ? `**com erro**, fora do total (${i.erros.map((e) => [e.code, e.title, e.detail].filter(Boolean).join(" ")).join("; ")})`
+      : `${brl(i.cbs + i.ibs + i.is)} sobre ${brl(i.valor)} (CBS ${brl(i.cbs)}, IBS ${brl(i.ibs)}${i.is ? `, IS ${brl(i.is)}` : ""})`);
+    trocarAba("calcular");
+    return ok(`Último cálculo da nota, em ${fmtData(c.data)}:\n`
+      + (p.item ? "" : `- Valor dos itens: ${brl(t.valor)}\n- CBS: ${brl(t.cbs)}\n- IBS: ${brl(t.ibs)}\n- Imposto Seletivo: ${brl(t.is)}\n`
+        + `- **Tributos novos: ${brl(t.tributos)}**${t.valor ? ` (${pct(t.tributos / t.valor * 100)} do valor dos itens)` : ""}\n\nPor item:\n`)
+      + itens.slice(0, LISTA_NO_CHAT).map(linha).join("\n") + resto(itens)
+      + (emDia ? "" : "\n\n**A nota mudou depois desse cálculo**: peça *calcula a nota* para atualizar.")
+      + (p.item ? "" : "\n\nOs tributos antigos (ICMS, ISS, PIS/Cofins e IPI) não entram aqui: veja em *Comparar datas*."),
+    { calculado: true, em_dia: emDia, data: c.data, valor: t.valor, cbs: t.cbs, ibs: t.ibs, is: t.is, tributos: t.tributos, com_erro: r.comErro || 0 });
+  }
+
+  /** Os itens da nota: código, classificação (com o nome dela), quantidade e valor. */
+  async function listarItens(p) {
+    if (!estado.itens.length) return ok(NADA_NA_NOTA, { itens: [] });
+    const { escolhidos, erro } = escolherItens(p);
+    if (erro) return erro;
+    if (!classificacoes.length) await carregarClassificacoes(dataOp());
+    const linha = (k) => {
+      const i = estado.itens[k], c = classificacao(i.cClassTrib);
+      const nome = c ? limpo(c.descricao) : "";
+      return `- ${dois(k + 1)} **${i.descricao || "(sem descrição)"}**: ${i.tipo === "nbs" ? "NBS" : "NCM"} ${i.codigo ? fmtNcm(i.codigo) : "não informado"}`
+        + `, classificação ${i.cClassTrib ? `${i.cClassTrib} (CST ${cstDe(i.cClassTrib)}${nome ? `: ${nome.length > 90 ? nome.slice(0, 87) + "..." : nome}` : ""})` : "não informada"}`
+        + `, quantidade ${String(i.quantidade || 1).replace(".", ",")} ${i.unidade || "UN"}, valor ${num(i.valor) === null ? "não informado" : brl(num(i.valor))}`;
+    };
+    trocarAba("calcular");
+    const total = estado.itens.length;
+    return ok((p.item ? `Item ${p.item} da nota:\n` : `A nota tem ${total} ${total === 1 ? "item" : "itens"}:\n`)
+      + escolhidos.slice(0, LISTA_NO_CHAT).map(linha).join("\n") + resto(escolhidos),
+    { itens: escolhidos.map((k) => ({ numero: k + 1, codigo: estado.itens[k].codigo, cClassTrib: estado.itens[k].cClassTrib, valor: num(estado.itens[k].valor) })) });
+  }
+
+  /** As alíquotas que a nota da tela usa na data dela, e de onde vêm. */
+  async function mostrarAliquotas() {
+    const data = dataOp(), ref = await aliquotasReferencia(data, $("#op-uf").value, $("#op-mun").value);
+    const informadas = anoDe(data) >= ANO_ALIQ_OBRIGATORIA;
+    // De 2027 em diante vale o que está no quadro (a pessoa pode ter mudado); em 2026, a base oficial.
+    const usada = (id, k) => (informadas ? num($(id).value) : ref[k]);
+    const v = { cbs: usada("#aliq-cbs", "cbs"), ibsEstadual: usada("#aliq-ibsuf", "ibsEstadual"), ibsMunicipal: usada("#aliq-ibsmun", "ibsMunicipal") };
+    const mudadas = informadas ? Object.keys(v).filter((k) => v[k] !== null && ref[k] !== null && Math.abs(v[k] - ref[k]) > 0.00001) : [];
+    const linhas = Object.keys(v).map((k) => `- ${NOMES_ALIQ[k]}: ${v[k] === null ? "não informada" : pct(v[k])}${mudadas.includes(k) ? ` (mudada na tela; a tela preencheria ${pct(ref[k])})` : ""}`);
+    const seletivo = informadas ? estado.itens.map((i, k) => [k + 1, i, num(i.aliqIS)]).filter(([, , a]) => a !== null && a > 0) : [];
+    const origem = semTags(notaAliquotas(ref, data)).replace(/\s*Altere se quiser simular outro cenário\.$/, "").replace(/^Preenchidas com/, "São");
+    trocarAba("calcular");
+    return ok(`Alíquotas da nota em ${fmtData(data)}, ${nomeMun("#op-mun")}/${$("#op-uf").value}:\n${linhas.join("\n")}`
+      + (seletivo.length ? `\n- Imposto Seletivo: ${seletivo.slice(0, LISTA_NO_CHAT).map(([k, i, a]) => `${pct(a)} no item ${k} (${i.descricao || i.codigo})`).join("; ")}` : "")
+      + `\n\n${origem}\nA redução de cada item depende da classificação dele: peça *mostra o resultado* depois de calcular.`,
+    { data, cbs: v.cbs, ibs_estadual: v.ibsEstadual, ibs_municipal: v.ibsMunicipal, estimadas: ref.estimadas, mudadas });
+  }
+
+  /** Data, origem, destino, quem vende, quem compra e o regime: o que está no alto da aba Calcular nota. */
+  async function mostrarOperacao() {
+    const op = operacaoDaTela(), data = dataOp();
+    const destino = `${nomeMun("#op-mun")}/${op.ufD}`;
+    const origem = $("#op-uf-orig").value ? `${nomeMun("#op-mun-orig")}/${op.ufO}` : destino;
+    trocarAba("calcular");
+    return ok(`Operação da nota da tela:\n- Data: ${fmtData(data)}\n- Origem: ${origem}\n- Destino: ${destino}`
+      + `\n- Quem vende: ${vendeComercio() ? "comércio" : "indústria"}\n- Quem compra: ${NOME_CLIENTE[op.cliente] || op.cliente}`
+      + `\n- Mercadoria: ${op.importado ? "importada" : "nacional"}\n- ${textoEmitente()}`,
+    { data, origem: op.ufO, destino: op.ufD, cliente: op.cliente, quem_vende: vendeComercio() ? "comercio" : "industria", regime: emitente().regime });
+  }
+
+  /** A última comparação de datas feita nesta tela. */
+  async function mostrarComparacao() {
+    const r = estado.ultimaComparacao;
+    if (!r) return ok("Nenhuma comparação foi feita nesta tela. Peça, por exemplo: *compara o imposto do café entre hoje e 01/03/2027*.", { comparado: false });
+    trocarAba("comparar");
+    destacar("#cmp-resultado");
+    const dif = r.tb.total - r.ta.total;
+    return ok(`Última comparação da nota:\n- ${fmtData(r.a)}: ${linhaTodos(r.ta)}\n- ${fmtData(r.b)}: ${linhaTodos(r.tb)}\n`
+      + `Diferença em todos os tributos: **${dif > 0 ? "+" : ""}${brl(dif)}**.\n`
+      + "Os tributos novos vêm da calculadora oficial; os antigos são estimados pela tela. Se a nota mudou depois, compare de novo.",
+    { comparado: true, data_1: r.a, data_2: r.b, todos_1: tributosDe(r.ta), todos_2: tributosDe(r.tb), diferenca_todos: dif });
+  }
+
+  /** Cabeçalho e totais da NF-e aberta. */
+  async function mostrarNfe() {
+    const n = estado.nfe;
+    if (!n) return ok("Não há NF-e aberta. Abra o XML na aba Conferir NF-e (ou use **Colar XML**). Para a nota montada na tela, peça *resume a nota*.", { aberta: false });
+    const c = n.cab, t = c.totais;
+    const valores = [["Produtos", t.vProd], ["Total da nota (vNF)", t.vNF], ["CBS destacada", t.vCBS], ["IBS destacado", t.vIBS], ["Imposto Seletivo destacado", t.vIS]].filter(([, v]) => v !== null && v !== undefined);
+    trocarAba("nfe");
+    return ok(`${c.modelo === 65 ? "NFC-e" : "NF-e"} aberta: número **${c.numero || "?"}**, série ${c.serie || "?"}${c.tpAmb === "2" ? ", de **homologação** (teste)" : ""}\n`
+      + `- Emissão: ${fmtData(c.dhEmi)}\n- Emitente: ${c.emitente.nome || "não informado"}${c.emitente.uf ? ` (${c.emitente.uf})` : ""}\n`
+      + `- Destinatário: ${c.destino ? `${c.destino.nome || "não informado"} (${c.destino.uf})` : "não informado"}\n- Itens: ${n.itens.length}`
+      + valores.map(([nome, v]) => `\n- ${nome}: ${brl(v)}`).join("") + (c.chave ? `\n- Chave: ${c.chave}` : "")
+      + `\n\n${estado.nfeConferencia ? "Já foi conferida: peça *resume a conferência da nota*." : "Ainda não foi conferida: clique em **Conferir com a calculadora oficial**."}`,
+    { aberta: true, numero: c.numero, serie: c.serie, emissao: c.dhEmi.slice(0, 10), itens: n.itens.length, conferida: !!estado.nfeConferencia });
+  }
+
   const ACOES = { comparar_tributacao: compararTributacao, consultar_ncm: consultarNcm, resumir_nota: resumirNota,
     calcular_item: calcularItem, adicionar_item: adicionarItem, calcular_nota: calcularNotaDaTela,
-    ver_ano_a_ano: verAnoAAno, resumir_conferencia: resumirConferencia };
+    ver_ano_a_ano: verAnoAAno, resumir_conferencia: resumirConferencia,
+    mostrar_resultado: mostrarResultado, listar_itens: listarItens, mostrar_aliquotas: mostrarAliquotas,
+    mostrar_operacao: mostrarOperacao, mostrar_comparacao: mostrarComparacao, mostrar_nfe: mostrarNfe };
 
   async function executar(textoPedido) {
     let pedido;
