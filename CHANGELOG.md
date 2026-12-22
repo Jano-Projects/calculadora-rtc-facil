@@ -1,5 +1,18 @@
 # Mudanças
 
+## 2.2.0 — 2026-12-22
+
+O Aprendiz passa a responder perguntas sobre a nota que está na tela, com os números dela.
+
+### Ponte Jano (Aprendiz)
+
+- **Resultado do cálculo**: *quanto deu de imposto?*, *qual o total da nota?*, *qual o imposto do item 2?* mostram o último cálculo, por item e no total, e avisam se a nota mudou depois dele.
+- **Itens da nota**: *quais os itens da nota?*, *qual o ncm do item 1?*, *qual a classificação do item 2?*. Antes, a pergunta sobre o NCM do item procurava um produto chamado "item 1".
+- **Alíquotas em uso**: *quais alíquotas estão sendo usadas?* mostra a CBS, o IBS e o Imposto Seletivo da nota e de onde vêm (base oficial, lei, estimativa ou mudadas por você).
+- **Operação**: *qual a data da nota?*, *de onde sai e para onde vai a nota?*, *quem compra?*.
+- **Última comparação** e **dados da NF-e aberta**: *qual foi o resultado da comparação?*, *qual o número da nf-e aberta?*, *quem é o emitente da nota?*.
+- Essas perguntas só leem a tela: não calculam de novo nem mudam a nota. Precisam do **Aprendiz 2.28** para serem entendidas de qualquer jeito que se pergunte; nas versões anteriores, os pedidos como *mostra o resultado* e *mostra as alíquotas* já funcionam.
+
 ## 2.1.0 — 2026-12-18
 
 O Aprendiz passa a receber da calculadora os números da tela, e não só um resumo.
